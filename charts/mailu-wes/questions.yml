@@ -14,11 +14,6 @@ questions:
   required: true
   label: "loadBalancerIP"
 
-  external_relay:
-    host: "smtp.postmarkapp.com:2525"
-    username: REDACTED
-    password: REDACTED
-
 - variable: mailu.external_relay.host
   description: "external_relay.host"
   default: smtp.postmarkapp.com:2525
