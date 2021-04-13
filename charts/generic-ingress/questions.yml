@@ -16,7 +16,7 @@ questions:
   label: Domain Suffix
   group: "Generic Ingress"
 - variable: auth
-  default: "wes:$apr1$oocn7oVj$b7eyOvAOJsSRWcdhmGTsi."
+  default: "wes:REDACTED"
   description: "htpasswd string for basic-auth"
   type: string
   required: true

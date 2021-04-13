@@ -1,6 +1,6 @@
 name: HeaterMeter
 domainSuffix: elastiscale.net
-auth: wes:$apr1$oocn7oVj$b7eyOvAOJsSRWcdhmGTsi.
+auth: wes:REDACTED
 backendProtocol: # HTTPS
 
 endpoint:
