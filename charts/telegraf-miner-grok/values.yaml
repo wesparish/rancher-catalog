@@ -52,12 +52,12 @@ telegraf-ds:
        - influxdb_v2:
            urls:
              - "http://influxdb-influxdb2.influxdb"
-           token: REDACTED
+           token: CHANGEME
            organization: default
            bucket: telegraf-miner
-       - file:
-           files: [ 'stdout' ]
-           data_format: 'influx'
+#       - file:
+#           files: [ 'stdout' ]
+#           data_format: 'influx'
     inputs:
       - docker_log:
           container_name_include:
