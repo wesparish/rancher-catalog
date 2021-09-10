@@ -32,6 +32,13 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.radarr.repository }}:{{ .Values.image.radarr.tag | default .Chart.AppVersion }}"
+          env:
+            - name: PUID
+              value: "{{ .Values.allServarr.puid }}"
+            - name: PGID
+              value: "{{ .Values.allServarr.pgid }}"
+            - name: TZ
+              value: "{{ .Values.allServarr.tz }}"
           imagePullPolicy: Always
           ports:
             - name: radarr-web
