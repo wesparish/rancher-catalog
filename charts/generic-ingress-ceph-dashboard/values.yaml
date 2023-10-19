@@ -1,8 +1,8 @@
 generic-ingress:
   name: ceph
   domainSuffix: elastiscale.net
-  auth: wes:REDACTED
-  backendProtocol: HTTPS
+  auth: false
+  backendProtocol: #HTTPS
   
   endpoint:
     targetIP: 172.16.1.107
