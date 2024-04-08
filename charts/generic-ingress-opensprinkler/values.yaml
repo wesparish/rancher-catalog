@@ -1,0 +1,9 @@
+generic-ingress:
+  name: opensprinkler
+  domainSuffix: elastiscale.net
+  auth: wes:REDACTED
+  backendProtocol: #HTTPS
+
+  endpoint:
+    targetIP: 172.16.1.12
+    targetPort: 8080
