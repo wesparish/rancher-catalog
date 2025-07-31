@@ -21,7 +21,7 @@ service:
   port: 3875
 
 duplicacy:
-  auth: wes:REDACTED
+  auth: wes:$apr1$ABC123ReplaceMe
   persistence:
     duplicacyConfigClaim: duplicacy-config
     duplicacyStorageClaim: duplicacy-storage

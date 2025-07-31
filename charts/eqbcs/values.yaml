@@ -15,7 +15,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 eqbcs:
-  auth: wes:REDACTED
+  auth: wes:$apr1$ABC123ReplaceMe
 
 serviceAccount:
   # Specifies whether a service account should be created

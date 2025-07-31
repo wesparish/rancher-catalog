@@ -17,7 +17,7 @@ service:
   port: 8200
 
 duplicati:
-  auth: wes:REDACTED
+  auth: wes:$apr1$ABC123ReplaceMe
   persistence:
     duplicatiDataClaim: duplicati-data
     sourceDataClaim: duplicati-source-data

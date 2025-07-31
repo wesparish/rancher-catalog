@@ -1,7 +1,7 @@
 generic-ingress:
   name: opensprinkler
   domainSuffix: elastiscale.net
-  auth: wes:REDACTED
+  auth: wes:$apr1$ABC123ReplaceMe
   backendProtocol: #HTTPS
 
   endpoint:

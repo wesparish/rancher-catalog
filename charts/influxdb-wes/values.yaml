@@ -41,7 +41,7 @@ service:
   port: 80
 
 influxdb_wes:
-  auth: "wes:REDACTED"
+  auth: "wes:$apr1$ABC123ReplaceMe"
 
 ingress:
   enabled: true

@@ -51,8 +51,6 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-auth: wes:REDACTED
-
 plex:
   # Unused if blank
   claimToken:

@@ -24,7 +24,7 @@ serviceAccount:
   name: ""
 
 onlyOffice:
-  auth: wes:REDACTED
+  auth: wes:$apr1$ABC123ReplaceMe
   persistence:
     existingClaim: onlyoffice-data
 
