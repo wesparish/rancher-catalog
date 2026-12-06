@@ -1,0 +1,79 @@
+{{- if .Values.dashboard.enabled }}
+{{- $cfg := .Values.dashboard }}
+{{- $ds := dict "type" "prometheus" "uid" $cfg.prometheusDatasourceUid }}
+{{- $service := printf "{namespace=%q,service=%q}" .Release.Namespace .Release.Name }}
+{{- $pod := printf "namespace=%q,pod=~%q,container=\"llama-server\"" .Release.Namespace (printf "%s-.*" .Release.Name) }}
+{{- $node := required "Set nodeSelector.kubernetes.io/hostname to enable the Grafana dashboard" (index .Values.nodeSelector "kubernetes.io/hostname") }}
+{{- $nodeExporter := required "Set dashboard.nodeExporterInstance to the node exporter's Prometheus instance label" $cfg.nodeExporterInstance }}
+{{- $replacements := dict
+    "@generation@" (printf "sum(rate(llamacpp:tokens_predicted_total%s[$__rate_interval]))" $service)
+    "@prefill@" (printf "sum(rate(llamacpp:prompt_tokens_total%s[$__rate_interval]))" $service)
+    "@cached@" (printf "sum(rate(llamacpp:prompt_tokens_cached_total%s[$__rate_interval]))" $service)
+    "@service@" $service "@pod@" (printf "{%s}" $pod)
+    "@ramLimit@" (printf "{%s,resource=\"memory\",unit=\"byte\"}" $pod)
+    "@deploy@" (printf "{namespace=%q,deployment=%q}" .Release.Namespace .Release.Name)
+    "@gpu@" (printf "{Hostname=%q,modelName=\"NVIDIA A30\",gpu=%q}" $node $cfg.gpuIndex)
+    "@nodeExporter@" (quote $nodeExporter) "@context@" (toString .Values.llama.contextSize) }}
+{{- $dashboard := .Files.Get "files/dashboard.yaml" | fromYaml }}
+{{- $panels := list }}
+{{- range $i, $spec := $dashboard.panels }}
+  {{- $type := default "timeseries" $spec.type }}
+  {{- $grid := dict "x" (index $spec.grid 0) "y" (index $spec.grid 1) "w" (index $spec.grid 2) "h" (index $spec.grid 3) }}
+  {{- $panel := dict "id" (add1 $i) "title" $spec.title "type" $type "gridPos" $grid }}
+  {{- if $spec.description }}{{- $_ := set $panel "description" $spec.description }}{{- end }}
+  {{- if eq $type "row" }}
+    {{- $_ := merge $panel (dict "collapsed" false "panels" (list)) }}
+  {{- else if eq $type "text" }}
+    {{- $content := $spec.content | replace "@release@" (printf "%s/%s" $.Release.Namespace $.Release.Name) | replace "@node@" $node | replace "@context@" (toString $.Values.llama.contextSize) }}
+    {{- $_ := set $panel "options" (dict "mode" "markdown" "content" $content) }}
+  {{- else }}
+    {{- $targets := list }}
+    {{- $overrides := list }}
+    {{- $defaults := dict "unit" (default "none" $spec.unit) }}
+    {{- $instant := eq $type "stat" }}
+    {{- range $j, $q := $spec.queries }}
+      {{- $expr := index $q 1 }}
+      {{- range $key, $value := $replacements }}{{- $expr = replace $key $value $expr }}{{- end }}
+      {{- $targets = append $targets (dict "refId" (index (list "A" "B" "C") $j) "expr" $expr "legendFormat" (first $q) "datasource" $ds "editorMode" "code" "instant" $instant "range" (not $instant)) }}
+      {{- if gt (len $q) 2 }}
+        {{- $props := list (dict "id" "color" "value" (dict "mode" "fixed" "fixedColor" (index $q 2))) }}
+        {{- if gt (len $q) 3 }}
+          {{- $props = append $props (dict "id" "unit" "value" (index $q 3)) }}
+          {{- $props = append $props (dict "id" "custom.axisPlacement" "value" "right") }}
+        {{- end }}
+        {{- $overrides = append $overrides (dict "matcher" (dict "id" "byName" "options" (first $q)) "properties" $props) }}
+      {{- end }}
+    {{- end }}
+    {{- if $instant }}
+      {{- $steps := list }}
+      {{- range (default (list (list nil "blue")) $spec.thresholds) }}
+        {{- $steps = append $steps (dict "value" (first .) "color" (last .)) }}
+      {{- end }}
+      {{- $_ := set $defaults "thresholds" (dict "mode" "absolute" "steps" $steps) }}
+      {{- $_ := set $defaults "decimals" (default 0 $spec.decimals) }}
+      {{- if $spec.status }}
+        {{- $_ := set $defaults "mappings" (list (dict "type" "value" "options" (dict "0" (dict "text" "Down" "color" "red") "1" (dict "text" "Up" "color" "green")))) }}
+      {{- end }}
+      {{- $_ := set $panel "options" (dict "colorMode" "value" "graphMode" "none" "justifyMode" "auto" "textMode" "value" "reduceOptions" (dict "calcs" (list "lastNotNull"))) }}
+    {{- else }}
+      {{- $_ := set $defaults "min" 0 }}
+      {{- if $spec.max }}{{- $_ := set $defaults "max" $spec.max }}{{- end }}
+      {{- $_ := set $defaults "custom" (dict "lineWidth" 2 "fillOpacity" 9 "showPoints" "never" "spanNulls" false) }}
+      {{- $_ := set $panel "options" (dict "legend" (dict "displayMode" "list" "placement" "bottom") "tooltip" (dict "mode" "multi" "sort" "desc")) }}
+    {{- end }}
+    {{- $_ := merge $panel (dict "targets" $targets "datasource" $ds "fieldConfig" (dict "defaults" $defaults "overrides" $overrides)) }}
+  {{- end }}
+  {{- $panels = append $panels $panel }}
+{{- end }}
+{{- $_ := merge (set $dashboard "panels" $panels) (dict "uid" $cfg.uid "schemaVersion" 41 "version" 0 "timezone" "browser") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-grafana-dashboard" .Release.Name | quote }}
+  labels:
+    {{- include "qwen4-llama-cpp.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{ printf "%s.json" $cfg.uid | quote }}: |-
+    {{- $dashboard | toPrettyJson | nindent 4 }}
+{{- end }}

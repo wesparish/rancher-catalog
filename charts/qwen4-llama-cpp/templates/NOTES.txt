@@ -1,0 +1,10 @@
+{{- if .Values.service.nodePort }}
+OpenAI-compatible base URL: http://{{ default "<node-address>" .Values.service.nodeHost }}:{{ .Values.service.nodePort }}/v1
+{{- else }}
+Once the pod is Ready, forward the API to your machine:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }} 18080:{{ .Values.service.port }}
+
+OpenAI-compatible base URL: http://127.0.0.1:18080/v1
+{{- end }}
+Model ID: {{ .Values.model.alias }}

@@ -1,3 +1,4 @@
 *.swp
 charts/tasks-md-wes/Tasks.md
 .backups/
+/local.yaml
