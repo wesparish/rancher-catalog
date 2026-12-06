@@ -27,15 +27,15 @@ model:
       bytes: 11520258240
 
 llama:
-  contextSize: 65536
+  contextSize: 131072
   cacheType: q8_0
   draftTokens: 2
   extraArgs: []
 
 service:
   port: 8080
-  nodePort: 0
-  nodeHost: ""
+  nodePort: 32082
+  nodeHost: w-dock4.weshouse
 
 metrics:
   enabled: true
@@ -44,13 +44,14 @@ metrics:
     labels: {}
 
 dashboard:
-  enabled: false
+  enabled: true
   uid: qwen4-a30-serving
   prometheusDatasourceUid: prometheus
   gpuIndex: "0"
-  nodeExporterInstance: ""
+  nodeExporterInstance: "172.16.1.168:9100"
 
 nodeSelector:
+  kubernetes.io/hostname: w-dock4
   nvidia.com/gpu.product: NVIDIA-A30-SHARED
 tolerations: []
 
@@ -59,5 +60,5 @@ resources:
     cpu: "2"
     memory: 4Gi
   limits:
-    memory: 12Gi
+    memory: 16Gi
     nvidia.com/gpu: "1"
