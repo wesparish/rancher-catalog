@@ -1,0 +1,10 @@
+apiVersion: v2
+name: qwen4-llama-cpp
+description: Qwen4-35B-A3B on a single NVIDIA A30 with llama.cpp and a local NVMe model cache
+type: application
+version: 0.1.0
+appVersion: "v1.1.1"
+home: https://github.com/ggml-org/llama.cpp
+sources:
+  - https://github.com/ggml-org/llama.cpp
+  - https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

@@ -1,0 +1,135 @@
+{{- if not (has (int .Values.replicaCount) (list 0 1)) }}
+{{- fail "replicaCount must be 0 or 1: this chart uses a single GPU and a node-local model cache" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "qwen4-llama-cpp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+        {{- include "qwen4-llama-cpp.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: download-model
+          image: {{ .Values.download.image | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |-
+              {{- .Files.Get "files/download.sh" | nindent 14 }}
+            - download-model
+            {{- range .Values.model.files }}
+            - {{ .name | quote }}
+            - {{ .sha256 | quote }}
+            - {{ printf "%d" (int64 .bytes) | quote }}
+            {{- end }}
+          env:
+            - name: MODEL_BASE_URL
+              value: {{ .Values.model.baseURL | quote }}
+          resources:
+            {{- toYaml .Values.download.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: llama-server
+          image: {{ printf "%s:%s@%s" .Values.image.repository .Values.image.tag .Values.image.digest | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/llama-server"]
+          args:
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --model
+            - {{ printf "/models/%s" .Values.model.entrypoint | quote }}
+            - --alias
+            - {{ .Values.model.alias | quote }}
+            - --ctx-size
+            - {{ .Values.llama.contextSize | quote }}
+            - --parallel
+            - "1"
+            - --n-gpu-layers
+            - all
+            - --flash-attn
+            - "on"
+            - --cache-type-k
+            - {{ .Values.llama.cacheType | quote }}
+            - --cache-type-v
+            - {{ .Values.llama.cacheType | quote }}
+            - --load-mode
+            - mmap
+            - --lazy-mode
+            - "on"
+            - --override-tensor
+            - per_layer_token_embd=CPU
+            - --jinja
+            - --reasoning-format
+            - deepseek
+            {{- if gt (int .Values.llama.draftTokens) 0 }}
+            - --spec-type
+            - draft-mtp
+            - --spec-draft-n-max
+            - {{ .Values.llama.draftTokens | quote }}
+            {{- end }}
+            - --temp
+            - "1.0"
+            - --top-p
+            - "0.95"
+            - --top-k
+            - "20"
+            - --min-p
+            - "0.0"
+            - --no-ui
+            {{- if .Values.metrics.enabled }}
+            - --metrics
+            {{- end }}
+            {{- with .Values.llama.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          hostPath:
+            path: {{ .Values.model.cachePath | quote }}
+            type: DirectoryOrCreate

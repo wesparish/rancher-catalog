@@ -1,0 +1,152 @@
+title: Qwen4 35B · A30 Inference
+description: Serving performance, cache behavior, and resource headroom for Qwen4 on the A30.
+tags: [llama.cpp, qwen4, gpu, inference]
+refresh: 30s
+time: {from: now-6h, to: now}
+panels:
+  - title: Metrics scrape
+    type: stat
+    grid: [0, 0, 4, 4]
+    description: Current Prometheus scrape state; a missing target also counts as down.
+    status: true
+    queries: [[Scrape, 'min(up@service@) or on() vector(0)']]
+  - title: Available replicas
+    type: stat
+    grid: [4, 0, 3, 4]
+    unit: short
+    thresholds: [[null, red], [1, green]]
+    queries: [[Available, 'max(kube_deployment_status_replicas_available@deploy@)']]
+  - title: Processing
+    type: stat
+    grid: [7, 0, 3, 4]
+    unit: short
+    queries: [[Processing, 'sum(llamacpp:requests_processing@service@)']]
+  - title: Waiting
+    type: stat
+    grid: [10, 0, 3, 4]
+    unit: short
+    thresholds: [[null, green], [1, orange], [3, red]]
+    queries: [[Waiting, 'sum(llamacpp:requests_deferred@service@)']]
+  - title: Largest context
+    type: stat
+    grid: [13, 0, 4, 4]
+    unit: short
+    description: Largest sequence (input plus output) reported in the selected time range.
+    queries: [[Tokens, 'max(max_over_time(llamacpp:n_tokens_max@service@[$__range]))']]
+  - title: A30 VRAM free
+    type: stat
+    grid: [17, 0, 4, 4]
+    unit: bytes
+    decimals: 2
+    thresholds: [[null, red], [1073741824, orange], [2147483648, green]]
+    queries: [[Free, 'max(DCGM_FI_DEV_FB_FREE@gpu@) * 1048576']]
+  - title: Pod restarts
+    type: stat
+    grid: [21, 0, 3, 4]
+    unit: short
+    description: Serving container restarts in the current pod since it was created. Replacing the pod resets the count.
+    thresholds: [[null, green], [1, orange], [3, red]]
+    queries: [[Restarts, 'sum(kube_pod_container_status_restarts_total@pod@)']]
+  - {title: 'Serving · demand, context and throughput', type: row, grid: [0, 4, 24, 1]}
+  - title: Active and deferred requests
+    grid: [0, 5, 12, 7]
+    unit: short
+    description: Snapshot gauges; short bursts can fall between scrapes.
+    queries:
+      - [Processing, 'sum(llamacpp:requests_processing@service@)', '#56A6A5']
+      - [Waiting, 'sum(llamacpp:requests_deferred@service@)', '#FFB357']
+  - title: Context high-water mark
+    grid: [12, 5, 12, 7]
+    unit: short
+    description: Longest sequence since server startup. Resets on restart. The gray line is the configured context size.
+    queries:
+      - [Largest sequence, 'max(llamacpp:n_tokens_max@service@)', '#5794F2']
+      - [Configured context, 'vector(@context@)', '#9FA7B3']
+  - title: Token flow · per wall-clock second
+    grid: [0, 12, 12, 7]
+    unit: 'suffix: tok/s'
+    description: Token rates including idle time in the window.
+    queries:
+      - [Output, '@generation@', '#56A6A5']
+      - [Uncached input, '@prefill@', '#5794F2']
+      - [Cached input, '@cached@', '#9FA7B3']
+  - title: Speed while doing work
+    grid: [12, 12, 12, 7]
+    unit: 'suffix: tok/s'
+    description: Tokens divided by time actively processing; idle windows are blank. This is not end-to-end latency.
+    queries:
+      - [Decode, '@generation@ / (sum(rate(llamacpp:tokens_predicted_seconds_total@service@[$__rate_interval])) > 0)', '#56A6A5']
+      - [Uncached prefill, '@prefill@ / (sum(rate(llamacpp:prompt_seconds_total@service@[$__rate_interval])) > 0)', '#5794F2']
+  - title: Prompt-cache reuse
+    grid: [0, 19, 12, 7]
+    unit: percent
+    max: 100
+    description: Cached prompt tokens as a share of all prompt tokens. Idle windows are blank.
+    queries: [[Input tokens reused, '100 * @cached@ / ((@cached@ + @prefill@) > 0)', '#56A6A5']]
+  - title: Speculative decoding acceptance
+    grid: [12, 19, 12, 7]
+    unit: percent
+    max: 100
+    description: Accepted MTP draft tokens divided by generated draft tokens. Windows without drafts are blank.
+    queries: [[Draft tokens accepted, '100 * sum(rate(llamacpp:spec_decode_num_accepted_tokens_total@service@[$__rate_interval])) / (sum(rate(llamacpp:spec_decode_num_draft_tokens_total@service@[$__rate_interval])) > 0)', '#5794F2']]
+  - {title: 'Capacity · A30 and host RAM', type: row, grid: [0, 26, 24, 1]}
+  - title: A30 VRAM
+    grid: [0, 27, 12, 7]
+    unit: bytes
+    description: Device-wide framebuffer use and allocatable free space from DCGM.
+    queries:
+      - [Used, 'max(DCGM_FI_DEV_FB_USED@gpu@) * 1048576', '#5794F2']
+      - [Free, 'max(DCGM_FI_DEV_FB_FREE@gpu@) * 1048576', '#56A6A5']
+  - title: A30 utilization
+    grid: [12, 27, 12, 7]
+    unit: percent
+    max: 100
+    description: Device-wide compute and memory activity. Memory activity is not the share of VRAM allocated.
+    queries:
+      - [GPU, 'max(DCGM_FI_DEV_GPU_UTIL@gpu@)', '#56A6A5']
+      - [Memory activity, 'max(DCGM_FI_DEV_MEM_COPY_UTIL@gpu@)', '#5794F2']
+  - title: Container RAM vs limit
+    grid: [0, 34, 12, 7]
+    unit: bytes
+    description: Total cgroup charge includes reclaimable cache; working set excludes inactive file cache. The limit applies to the charge.
+    queries:
+      - [Total charged, 'sum(container_memory_usage_bytes@pod@)', '#5794F2']
+      - [Working set, 'sum(container_memory_working_set_bytes@pod@)', '#56A6A5']
+      - [Kubernetes limit, 'max(kube_pod_container_resource_limits@ramLimit@)', '#FFB357']
+  - title: Host RAM available
+    grid: [12, 34, 12, 7]
+    unit: bytes
+    queries: [[Host available, 'max(node_memory_MemAvailable_bytes{instance=@nodeExporter@})', '#56A6A5']]
+  - title: Container CPU usage
+    grid: [0, 41, 12, 7]
+    unit: 'suffix: cores'
+    queries: [[CPU cores, 'sum(rate(container_cpu_usage_seconds_total@pod@[$__rate_interval]))', '#5794F2']]
+  - title: A30 power and temperature
+    grid: [12, 41, 12, 7]
+    unit: watt
+    queries:
+      - [Power, 'max(DCGM_FI_DEV_POWER_USAGE@gpu@)', '#56A6A5']
+      - [Temperature, 'max(DCGM_FI_DEV_GPU_TEMP@gpu@)', '#FFB357', celsius]
+  - {title: 'Reliability · rollout and exporter health', type: row, grid: [0, 48, 24, 1]}
+  - title: Scrape and deployment availability
+    grid: [0, 49, 12, 7]
+    unit: short
+    max: 1.2
+    description: Scrape health is telemetry availability, not an HTTP success rate.
+    queries:
+      - [Prometheus scrape up, 'min(up@service@) or on() vector(0)', '#56A6A5']
+      - [Available replicas, 'max(kube_deployment_status_replicas_available@deploy@)', '#5794F2']
+  - title: Restarts & OOM events · rolling 15m
+    grid: [12, 49, 12, 7]
+    unit: short
+    description: Counter increases across serving containers. A planned pod replacement is not a container restart.
+    queries:
+      - [Container restarts, 'sum(increase(kube_pod_container_status_restarts_total@pod@[15m]))', '#FFB357']
+      - [Container OOM events, 'sum(increase(container_oom_events_total@pod@[15m]))', '#F2495C']
+  - title: About these metrics
+    type: text
+    grid: [0, 56, 24, 4]
+    content: |-
+      **Scope:** `@release@` · llama.cpp · NVIDIA A30 on `@node@` · one slot · @context@-token context.
+
+      **Coverage:** The exporter does not provide per-request TTFT, inter-token latency, completion latency percentiles, request/error totals, or OpenCode compaction events. Use the streaming benchmark for client-side latency.
