@@ -1,0 +1,144 @@
+# Wrapper around the vendored upstream chart (vendor/artifact-server, pinned v0.1.2)
+# plus a dedicated PostgreSQL and MinIO, all in the artifact-server namespace.
+#
+# Manual prerequisites (secrets stay out of git — see README.md):
+#
+#   kubectl -n artifact-server create secret generic artifact-server-postgresql \
+#     --from-literal=password=<postgres password>
+#
+#   kubectl -n artifact-server create secret generic artifact-server-minio \
+#     --from-literal=root-user=<minio access key> \
+#     --from-literal=root-password=<minio secret key>
+#
+#   kubectl -n artifact-server create secret generic artifact-server-runtime \
+#     --from-file=api-token=<as_key_key_... bootstrap service key> \
+#     --from-file=database-url=postgresql://artifact_server:<postgres password>@artifact-server-postgresql:5432/artifact_server?sslmode=disable \
+#     --from-file=s3-access-key-id=<minio access key> \
+#     --from-file=s3-secret-access-key=<minio secret key>
+
+artifact-server:
+  # Release is named artifact-server; without this the subchart would render as
+  # artifact-server-artifact-server.
+  fullnameOverride: artifact-server
+
+  replicaCount: 1
+
+  image:
+    repository: ghcr.io/plannotator/artifact-server
+    # Note: GHCR tags are v-prefixed (v0.1.2); the upstream chart default "0.1.2" 404s.
+    tag: "v0.1.2"
+    digest: sha256:e832267831dddd905d158aeeb6b331ef314c7d4737c8769d7bd335b91bd43055
+    pullPolicy: IfNotPresent
+
+  configuration:
+    installationId: elastiscale
+    bootstrapAdministratorEmail: wes@elastiscale.net
+    applicationOrigin: https://artifacts.elastiscale.net
+    # The app requires published content on a DIFFERENT registrable domain than
+    # applicationOrigin (cookie isolation, enforced at startup). .weshouse is the
+    # internal LAN domain; DNS + TLS for it are wired by this wrapper chart
+    # (see templates/ingress-content.yaml, content-ca-issuer.yaml).
+    contentDomain: content.weshouse
+    postgresConnectionBudget: 22
+    postgresPoolSize: 10
+    s3:
+      bucket: artifact-server
+      region: us-east-1
+      endpoint: http://artifact-server-minio:9000
+      forcePathStyle: true
+
+  secret:
+    name: artifact-server-runtime
+    rolloutChecksum: ""
+    keys:
+      apiToken: api-token
+      databaseUrl: database-url
+      s3AccessKeyId: s3-access-key-id
+      s3SecretAccessKey: s3-secret-access-key
+      # Authentik client is public (PKCE) — no client secret needed.
+      # If switching to a confidential client, set this to the key name in
+      # artifact-server-runtime holding the client secret.
+      oidcClientSecret: ""
+
+  identity:
+    # App-native OIDC against the same authentik instance the other services use.
+    # Client already registered via the authentik API: public (PKCE) client
+    # "artifact-server", strict redirect URI
+    # https://artifacts.elastiscale.net/auth/callback. No client secret needed.
+    oidcIssuer: https://authentik.elastiscale.net/application/o/artifact-server/
+    oidcClientId: 9aM5HBTSwF6pRIkeRqapPNrBx3GIgG8zrFFIN7jP
+
+  # The vendored single ingress cannot carry per-host cert issuers (HTTP01
+  # letsencrypt for the app host, private CA for the *.content.weshouse wildcard
+  #), so it is disabled and this wrapper renders two ingresses instead:
+  # templates/ingress-app.yaml and templates/ingress-content.yaml.
+  ingress:
+    enabled: false
+    className: nginx-wes
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-production
+      nginx.ingress.kubernetes.io/proxy-body-size: 2000m
+    applicationTlsSecretName: artifacts-elastiscale-net-tls
+    contentTlsSecretName: content-weshouse-tls
+
+# Private-CA TLS for the content wildcard domain (Let's Encrypt cannot issue
+# for .weshouse). Renders an in-cluster CA issuer + Certificate; export the
+# root cert once and trust it on client devices:
+#   kubectl -n artifact-server get secret content-ca-key -o jsonpath='{.data.tls\.crt}' | base64 -d > content-ca.crt
+contentCertificate:
+  enabled: true
+
+postgresql:
+  # bitnamilegacy/ image substitution requires opting out of bitnami's image
+  # verification (same pattern as authentik-wes).
+  global:
+    security:
+      allowInsecureImages: true
+  # kubectl -n artifact-server create secret generic artifact-server-postgresql \
+  #   --from-literal=password=<postgres password>
+  auth:
+    existingSecret: artifact-server-postgresql
+    username: artifact_server
+    database: artifact_server
+  # bitnami/ images were pulled from Docker Hub; bitnamilegacy/ carries the same tags
+  # (same pattern as gitea-wes).
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/postgresql
+  primary:
+    persistence:
+      existingClaim: artifact-server-postgres
+      subPath: postgres-data
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+minio:
+  # kubectl -n artifact-server create secret generic artifact-server-minio \
+  #   --from-literal=root-user=<minio access key> \
+  #   --from-literal=root-password=<minio secret key>
+  global:
+    security:
+      allowInsecureImages: true
+  auth:
+    existingSecret: artifact-server-minio
+    rootUserSecretKey: root-user
+    rootPasswordSecretKey: root-password
+  # Bucket created by the minio server at startup (MINIO_DEFAULT_BUCKETS;
+  # the chart expects a string, not a list).
+  defaultBuckets: "artifact-server"
+  persistence:
+    existingClaim: artifact-server-minio-data
+  service:
+    type: ClusterIP
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/minio
+  clientImage:
+    registry: docker.io
+    repository: bitnamilegacy/minio-client
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
