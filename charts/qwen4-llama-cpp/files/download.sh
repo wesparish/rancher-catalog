@@ -8,7 +8,8 @@ while [ "$#" -gt 0 ]; do
   file="$1"
   hash="$2"
   bytes="$3"
-  shift 3
+  url="$4"
+  shift 4
   if [ -f "$file" ] && verify "$hash" "$file"; then
     continue
   fi
@@ -24,7 +25,7 @@ while [ "$#" -gt 0 ]; do
 
   printf 'Downloading %s\n' "$file"
   curl --fail --location --silent --show-error --retry 4 --continue-at - \
-    --output "$part" "$MODEL_BASE_URL/$file"
+    --output "$part" "$url"
   if ! verify "$hash" "$part"; then
     rm -f "$part"
     exit 1
