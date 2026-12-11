@@ -1,0 +1,9 @@
+apiVersion: v2
+name: nineartifacts-wes
+description: 9artifacts live artifact viewer with a single persistent data directory
+type: application
+version: 0.1.0
+appVersion: "v0.2.8"
+home: https://github.com/dinhkarate/9artifacts
+sources:
+  - https://github.com/dinhkarate/9artifacts
