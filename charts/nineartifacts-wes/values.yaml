@@ -1,0 +1,26 @@
+image:
+  repository: ghcr.io/dinhkarate/9artifacts
+  digest: sha256:9166aa36c6f54bf1ef1d6b263b7f2c845188391dfca36cec1e695d38909fd28f
+  pullPolicy: IfNotPresent
+
+# The browser origin is also the WebAuthn origin. Keep it stable after passkey registration.
+publicURL: https://9artifacts.elastiscale.net
+
+persistence:
+  existingClaim: 9artifacts-data
+
+# Native 9artifacts login is enabled by default. The ingress does not add a browser-only
+# SSO gate, so CLI and MCP clients can use their own 9artifacts bearer credentials.
+ingress:
+  enabled: true
+  className: nginx-wes
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
