@@ -36,7 +36,8 @@ frigate:
   envFromSecrets:
     # kubectl -n frigate create secret generic frigate-env-secrets \
     #   --from-literal=FRIGATE_CAMERA_USER=<user> \
-    #   --from-literal=FRIGATE_CAMERA_PASSWORD=<pwd>
+    #   --from-literal=FRIGATE_CAMERA_PASSWORD=<pwd> \
+    #   --from-literal=FRIGATE_FRONT_PATIO_PASSWORD=<pwd>
     - frigate-env-secrets
 
   #!!!!!!!!!!
@@ -97,12 +98,12 @@ frigate:
         ffmpeg:
           inputs:
             - path:
-                rtsp://{FRIGATE_CAMERA_USER}:{FRIGATE_CAMERA_PASSWORD}@172.16.1.83:554//h264Preview_01_main
+                rtsp://admin:{FRIGATE_FRONT_PATIO_PASSWORD}@172.16.1.83:554/media/live/1/1
               roles:
                 - detect
         detect:
           width: 1280
-          height: 720
+          height: 972
           fps: 5
       back_patio:
         ffmpeg:
