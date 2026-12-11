@@ -1,6 +1,6 @@
 # Qwen4 on an A30
 
-This chart serves the text model `Qwen4-35B-A3B` via llama.cpp. Defaults are tuned for the 24 GiB A30 on `w-dock4`: Unsloth `UD-IQ4_XS`, one request slot, a 131,072-token context, a Q8 KV cache, MTP speculative decoding with two draft tokens, and a 16 GiB container RAM limit. The model weights are GPU-offloaded; the Engram table is memory-mapped and read on demand from local NVMe. The default GPU selector targets an A30 advertised as time-sliced, so free the card's VRAM before starting this release.
+This chart serves `Qwen4-35B-A3B` via llama.cpp, with optional image input. Defaults are tuned for the 24 GiB A30 on `w-dock4`: Unsloth `UD-IQ4_XS`, one request slot, a 131,072-token context, a Q8 KV cache, MTP speculative decoding with two draft tokens, and a 16 GiB container RAM limit. The model weights are GPU-offloaded; the Engram table is memory-mapped and read on demand from local NVMe. The default GPU selector targets an A30 advertised as time-sliced, so free the card's VRAM before starting this release.
 
 ```sh
 helm upgrade --install qwen4-35b ./charts/qwen4-llama-cpp \
@@ -9,6 +9,8 @@ kubectl -n vllm get deploy qwen4-35b
 ```
 
 The init container downloads and verifies both pinned shards (32 GB total) in `/var/lib/qwen4-35b` on the selected node. Downloads resume through `.part` files. The cache persists across pod replacement and Helm uninstall. Set `nodeSelector` and `model.cachePath` together if moving to another node or disk. The NVIDIA device plugin and a driver compatible with CUDA 12.8 are required. Check the init container with `kubectl -n vllm logs deploy/qwen4-35b -c download-model`.
+
+Set `model.projector.enabled: true` to enable image input. The init container downloads and verifies the matching F16 projector (858 MiB), and llama.cpp runs it on the CPU to conserve GPU memory. Verify `modalities.vision` at `/props`, then send an `image_url` content part to `/v1/chat/completions`. Keep the projector and model pins in sync when upgrading the model.
 
 The default NodePort exposes `http://w-dock4.weshouse:32082/v1` on the node running the pod. The endpoint has no built-in authentication with these settings. For a ClusterIP-only service, set `service.nodePort: 0` and use `kubectl -n vllm port-forward svc/qwen4-35b 18080:8080` to connect locally.
 

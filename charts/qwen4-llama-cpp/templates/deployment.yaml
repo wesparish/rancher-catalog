@@ -1,6 +1,11 @@
 {{- if not (has (int .Values.replicaCount) (list 0 1)) }}
 {{- fail "replicaCount must be 0 or 1: this chart uses a single GPU and a node-local model cache" }}
 {{- end }}
+{{- $projector := .Values.model.projector }}
+{{- $files := .Values.model.files }}
+{{- if $projector.enabled }}
+{{- $files = append $files $projector }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,14 +40,12 @@ spec:
             - |-
               {{- .Files.Get "files/download.sh" | nindent 14 }}
             - download-model
-            {{- range .Values.model.files }}
+            {{- range $files }}
             - {{ .name | quote }}
             - {{ .sha256 | quote }}
             - {{ printf "%d" (int64 .bytes) | quote }}
+            - {{ printf "%s/%s" (trimSuffix "/" (default $.Values.model.baseURL .baseURL)) .name | quote }}
             {{- end }}
-          env:
-            - name: MODEL_BASE_URL
-              value: {{ .Values.model.baseURL | quote }}
           resources:
             {{- toYaml .Values.download.resources | nindent 12 }}
           securityContext:
@@ -63,6 +66,11 @@ spec:
             - "8080"
             - --model
             - {{ printf "/models/%s" .Values.model.entrypoint | quote }}
+            {{- if $projector.enabled }}
+            - --mmproj
+            - {{ printf "/models/%s" $projector.name | quote }}
+            - --no-mmproj-offload
+            {{- end }}
             - --alias
             - {{ .Values.model.alias | quote }}
             - --ctx-size
