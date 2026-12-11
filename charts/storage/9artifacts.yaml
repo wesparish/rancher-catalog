@@ -1,0 +1,42 @@
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: 9artifacts-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  capacity:
+    storage: 5Gi
+  csi:
+    driver: cephfs.csi.ceph.com
+    nodeStageSecretRef:
+      name: csi-cephfs-secret
+      namespace: ceph-csi
+    volumeAttributes:
+      fsName: test1
+      clusterID: 6c2190ab-5525-4345-8dba-8c3151c4e530
+      staticVolume: "true"
+      # Create this directory on CephFS with owner 65532:65532 and mode 0700 first.
+      rootPath: /k8s-volumes/9artifacts-data/
+    volumeHandle: 9artifacts-data
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  claimRef:
+    namespace: 9artifacts
+    name: 9artifacts-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: 9artifacts-data
+  namespace: 9artifacts
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: ""
+  volumeMode: Filesystem
+  volumeName: 9artifacts-data

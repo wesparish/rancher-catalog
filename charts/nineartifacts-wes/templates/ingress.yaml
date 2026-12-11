@@ -1,0 +1,33 @@
+{{- if .Values.ingress.enabled }}
+{{- $url := urlParse .Values.publicURL }}
+{{- if or (ne $url.scheme "https") (not $url.hostname) (ne $url.host $url.hostname) (and $url.path (ne $url.path "/")) $url.userinfo $url.query $url.fragment }}
+{{- fail "ingress requires publicURL to be an HTTPS origin with no credentials, port, path, query, or fragment" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "nineartifacts-wes.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ $url.hostname | quote }}
+      secretName: {{ printf "%s-tls" .Release.Name }}
+  rules:
+    - host: {{ $url.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port:
+                  name: http
+{{- end }}
