@@ -1,5 +1,8 @@
 {{- if .Values.cache.enabled }}
 # Dedicated Valkey for Bifrost's response cache (semantic_cache plugin).
+# Label name is {{ .Release.Name }}-valkey, NOT the chart's app name: the
+# bifrost Service/ServiceMonitor select on app.kubernetes.io/name, and valkey
+# pods carrying that label would become endpoints of the gateway service.
 # ClusterIP-only, no ingress, no auth: anything that can reach the pod can
 # read and write cache entries. Ephemeral by design — no PVC, no snapshots,
 # allkeys-lru eviction at the memory cap — losing it only loses cache hits.
@@ -8,21 +11,18 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}-valkey
   labels:
-    {{- include "bifrost-wes.labels" . | nindent 4 }}
-    app.kubernetes.io/component: cache
+    {{- include "bifrost-wes.valkeyLabels" . | nindent 4 }}
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "bifrost-wes.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: cache
+      {{- include "bifrost-wes.valkeySelectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "bifrost-wes.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: cache
+        {{- include "bifrost-wes.valkeySelectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -88,13 +88,11 @@ kind: Service
 metadata:
   name: {{ .Release.Name }}-valkey
   labels:
-    {{- include "bifrost-wes.labels" . | nindent 4 }}
-    app.kubernetes.io/component: cache
+    {{- include "bifrost-wes.valkeyLabels" . | nindent 4 }}
 spec:
   type: ClusterIP
   selector:
-    {{- include "bifrost-wes.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: cache
+    {{- include "bifrost-wes.valkeySelectorLabels" . | nindent 4 }}
   ports:
     - name: valkey
       port: 6379
