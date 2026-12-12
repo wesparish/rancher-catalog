@@ -21,6 +21,7 @@ metadata:
 data:
   config.json: |
     {
+      "$schema": "https://www.getbifrost.ai/schema",
       "vector_store": {
         "enabled": true,
         "type": "redis",
