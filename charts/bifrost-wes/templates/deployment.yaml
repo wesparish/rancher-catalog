@@ -33,6 +33,36 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       terminationGracePeriodSeconds: 60
+      {{- if .Values.cache.enabled }}
+      # Bifrost fatals out at startup when the vector store is unreachable,
+      # so wait for valkey to accept connections before starting it.
+      initContainers:
+        - name: wait-for-valkey
+          image: {{ printf "%s@%s" .Values.cache.valkey.repository .Values.cache.valkey.digest | quote }}
+          command:
+            - sh
+            - -c
+            - |
+              until valkey-cli -h {{ printf "%s-valkey.%s.svc.cluster.local" .Release.Name .Release.Namespace }} ping 2>/dev/null | grep -q PONG; do
+                echo "waiting for valkey..."; sleep 1
+              done
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+      {{- end }}
       containers:
         - name: bifrost
           image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
