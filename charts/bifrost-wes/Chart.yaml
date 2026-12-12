@@ -1,0 +1,9 @@
+apiVersion: v2
+name: bifrost-wes
+description: Bifrost AI gateway (OpenAI-compatible API, dashboard, virtual keys) with a single SQLite data directory
+type: application
+version: 0.2.0
+appVersion: "v2.9.1"
+home: https://github.com/maximhq/bifrost
+sources:
+  - https://github.com/maximhq/bifrost
