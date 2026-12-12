@@ -1,0 +1,43 @@
+{{- if .Values.cache.enabled }}
+# Chart-owned Bifrost configuration, mounted at /app/data/config.json
+# (Bifrost's app directory, APP_DIR). Split mode — Bifrost's default, which
+# applies when source_of_truth is omitted — seeds the sections below into the
+# config store and reapplies them only when this file changes; providers,
+# virtual keys, governance, and client settings stay database-owned and
+# editable from the dashboard. config_store is omitted on purpose so the
+# default SQLite store under /app/data is used.
+#
+# vector_store.type stays "redis" for Valkey endpoints (per Bifrost docs).
+# The plugin runs direct-only exact-match mode: dimension 1, no embedding
+# provider. Semantic mode needs a real dimension plus an embedding-capable
+# provider — add provider/embedding_model/dimension here or enable it from
+# Settings -> Caching.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    {{- include "bifrost-wes.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {
+      "vector_store": {
+        "enabled": true,
+        "type": "redis",
+        "config": {
+          "addr": {{ printf "%s-valkey.%s.svc.cluster.local:6379" .Release.Name .Release.Namespace | quote }}
+        }
+      },
+      "plugins": [
+        {
+          "enabled": true,
+          "name": "semantic_cache",
+          "config": {
+            "dimension": 1,
+            "ttl": {{ .Values.cache.ttl | quote }},
+            "default_cache_key": {{ .Values.cache.defaultCacheKey | quote }}
+          }
+        }
+      ]
+    }
+{{- end }}

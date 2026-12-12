@@ -1,0 +1,93 @@
+image:
+  repository: docker.io/maximhq/bifrost
+  # maximhq/bifrost:v2.9.1 (multi-arch manifest)
+  digest: sha256:f258ac001ad64e708be5b477f1648683cc1edc6dbe693aa48195a0526caa7fac
+  pullPolicy: IfNotPresent
+
+# The public origin of the gateway. API clients, the dashboard, and any passkeys
+# registered in the UI see this origin.
+publicURL: https://bifrost.elastiscale.net
+
+persistence:
+  existingClaim: bifrost-data
+
+# Holds BIFROST_ENCRYPTION_KEY (protects provider keys stored in the config store;
+# must stay stable or persisted secrets become unreadable) and BIFROST_SETUP_TOKEN
+# (used once to create the first admin account in the dashboard).
+# kubectl -n bifrost create secret generic bifrost-secrets \
+#   --from-literal=encryption-key="$(openssl rand -base64 32)" \
+#   --from-literal=setup-token="$(openssl rand -base64 32)"
+existingSecret: bifrost-secrets
+
+ingress:
+  enabled: true
+  className: nginx-wes
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    # Bifrost caps request bodies at 100 MB (client.max_request_body_size_mb).
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+    # Streamed LLM responses (SSE) must not be buffered; long streams need long timeouts.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  auth:
+    # Gate the dashboard, management API, and metrics behind Authentik through the
+    # shared oauth2-proxy release (oauth2-proxy namespace, Authentik app "k8s").
+    enabled: true
+    authURL: https://oauth2-proxy-authentik.elastiscale.net/oauth2/auth
+    signinURL: https://oauth2-proxy-authentik.elastiscale.net/oauth2/start
+    # Paths that skip the Authentik gate; nginx longest-prefix matching makes these
+    # override the gated "/" rule. They keep Bifrost-native auth instead: virtual
+    # keys on the OpenAI- and Anthropic-compatible inference APIs, native auth on
+    # /ws and /mcp, and an unauthenticated /health.
+    bypassPaths:
+      - /health
+      - /v1
+      - /anthropic
+      - /mcp
+      - /ws
+
+metrics:
+  serviceMonitor:
+    # Scraped by the kube-prometheus-stack Prometheus, which discovers
+    # ServiceMonitors in every namespace. /metrics must be on Bifrost's auth
+    # whitelist (Security settings -> whitelisted routes in the dashboard)
+    # because the scrape is unauthenticated; externally it stays behind the
+    # Authentik gate.
+    enabled: true
+
+# Gateway-layer response cache: Bifrost's semantic_cache plugin ("Local Cache"
+# in the dashboard) in direct-only exact-match mode against the dedicated
+# Valkey below. A request whose hash matches a cached entry is replayed from
+# Valkey without touching the provider.
+cache:
+  enabled: true
+  # Cached-entry expiry: duration string ("30s", "5m", "1h", "24h") or seconds.
+  ttl: 1h
+  # Cache key used by requests that do not send x-bf-cache-key. Entries stay
+  # scoped per virtual key and per model and dedupe on the full request hash,
+  # so this only names the namespace.
+  defaultCacheKey: bifrost-wes
+  valkey:
+    # valkey/valkey-bundle:9.0.0 — Apache-2.0 Valkey with the search/vector
+    # modules (FT.* commands) that Bifrost's Redis vector store requires;
+    # plain redis images fail with "search module not available". Bifrost
+    # keeps vector_store.type set to "redis" for Valkey endpoints.
+    repository: docker.io/valkey/valkey-bundle
+    digest: sha256:97a97ca464bce7f9b7fb2347d3ffaea3d4b26c28fb793f482ce2b04a4e00b753
+    # Keep below the container memory limit so Valkey evicts (allkeys-lru)
+    # instead of getting OOMKilled.
+    maxmemory: 200mb
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    memory: 1Gi
