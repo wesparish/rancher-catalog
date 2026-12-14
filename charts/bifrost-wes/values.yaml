@@ -56,6 +56,17 @@ metrics:
     # Authentik gate.
     enabled: true
 
+# Grafana dashboard for the metrics above. Rendered from files/dashboard.json into
+# a ConfigMap labeled grafana_dashboard=1, which the kube-prometheus-stack dashboard
+# sidecar hot-loads in every namespace — no manual Grafana import. Queries are
+# scoped to this release's namespace/service labels.
+dashboard:
+  enabled: true
+  # Dashboard UID in Grafana; also the ConfigMap's data key.
+  uid: bifrost-gateway
+  # UID of the Prometheus datasource in Grafana (kube-prometheus-stack default).
+  prometheusDatasourceUid: prometheus
+
 # Gateway-layer response cache: Bifrost's semantic_cache plugin ("Local Cache"
 # in the dashboard) in direct-only exact-match mode against the dedicated
 # Valkey below. A request whose hash matches a cached entry is replayed from
