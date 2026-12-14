@@ -211,7 +211,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum(rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -499,7 +499,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum(rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -511,7 +511,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum(rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -523,7 +523,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum(rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(bifrost_upstream_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -577,7 +577,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum(rate(bifrost_stream_first_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(bifrost_stream_first_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -589,7 +589,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum(rate(bifrost_stream_first_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bifrost_stream_first_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -601,7 +601,7 @@
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.95, sum(rate(bifrost_stream_inter_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bifrost_stream_inter_token_latency_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
@@ -1017,7 +1017,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum(rate(bifrost_provider_queue_wait_seconds_bucket@SELECTOR@[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bifrost_provider_queue_wait_seconds_bucket@SELECTOR@[$__rate_interval])))",
           "datasource": {
             "type": "prometheus",
             "uid": "__DS_UID__"
