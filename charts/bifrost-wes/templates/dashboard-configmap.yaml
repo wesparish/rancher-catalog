@@ -1,0 +1,19 @@
+{{- if .Values.dashboard.enabled }}
+# Grafana dashboard for the gateway's Prometheus metrics. The kube-prometheus-stack
+# dashboard sidecar watches ConfigMaps labeled grafana_dashboard=1 in every
+# namespace and hot-loads them, so this shows up in Grafana with no manual import.
+# Queries are scoped to this release's ServiceMonitor labels and read the
+# Prometheus datasource by UID (dashboard.prometheusDatasourceUid).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-grafana-dashboard" .Release.Name | quote }}
+  labels:
+    {{- include "bifrost-wes.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{ printf "%s.json" .Values.dashboard.uid | quote }}: |-
+    {{- $ds := .Values.dashboard.prometheusDatasourceUid | default "prometheus" }}
+    {{- $sel := printf "{namespace=%q,service=%q}" .Release.Namespace .Release.Name | replace "\"" "\\\"" }}
+    {{- (.Files.Get "files/dashboard.json") | replace "__DS_UID__" $ds | replace "@SELECTOR@" $sel | replace "__DASH_UID__" .Values.dashboard.uid | nindent 4 }}
+{{- end }}
