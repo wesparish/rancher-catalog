@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ubuntu-autoinstall.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "ubuntu-autoinstall.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ubuntu-autoinstall.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+          command: [nginx, -g, "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /24.04/user-data
+              port: http
+          volumeMounts:
+            - name: seed
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: seed
+          configMap:
+            name: {{ .Release.Name }}-seed
+            items:
+              - key: user-data
+                path: 24.04/user-data
+              - key: meta-data
+                path: 24.04/meta-data
+        - name: tmp
+          emptyDir: {}

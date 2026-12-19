@@ -1,0 +1,33 @@
+{{- if not .Values.sshAuthorizedKeys }}
+{{- fail "sshAuthorizedKeys needs at least one public key for the wes account" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-seed
+data:
+  meta-data: |
+    instance-id: ubuntu-autoinstall-24-04
+  user-data: |
+    #cloud-config
+    autoinstall:
+      version: 1
+      interactive-sections:
+        - storage
+      ssh:
+        install-server: true
+        allow-pw: false
+      user-data:
+        ssh_pwauth: false
+        users:
+          - name: wes
+            shell: /bin/bash
+            lock_passwd: true
+            sudo: 'ALL=(ALL) NOPASSWD:ALL'
+            ssh_authorized_keys:
+              {{- range .Values.sshAuthorizedKeys }}
+              {{- if not (regexMatch `^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+=*( [^\r\n]*)?$` .) }}
+              {{- fail "sshAuthorizedKeys entries must be single-line OpenSSH public keys" }}
+              {{- end }}
+              - {{ . | quote }}
+              {{- end }}

@@ -1,0 +1,16 @@
+image:
+  repository: nginxinc/nginx-unprivileged
+  digest: sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
+
+# Reviewed public keys only. Do not put passwords, tokens, or private keys here.
+# Source: https://github.com/wesparish.keys
+sshAuthorizedKeys:
+  - ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCeCkLdq5b94xnfFp7Rrczu+ztD0EuMnPgSbCeYPSW8ES0HakBzPtXKqrLE52vj4l8RvIQ/07frTwYa5JbjqBELC7ZQjY+GQi8CNFC9aV36TeaXJitP2CBDz6ytDqwcIR2HOpPIxAta46PnsPW8YBFJ9hyH7CcFoOT6LPDzvaCM5/PKe+0cYz+G+NxynnEQvhcAl0fiC97SYf0Bu8yzk++cVX8UkCcfr4z2qwpFFHXC7NmNcnNrgeHsq6yCurrh7N+ihgFklY0tAH7POIOxzV51IYV50XZ8hLac6RzFBIj+1Vaunjs0vYQVV5eVzmB9z9U0CPr5vtaUR92UBr9fi+DdDsnH+/tO40zqmc6Mstcyl/zcIg2Orym/5fz6eGQbGtj2gVaUaJ+H2FgNkOEYdrqq+nHe/DcZFfcHe7+t2SQkALnf5qbgtHmYD+0xUxfn91Jv+Nx0GW9Uh872pEUOvduCafFBzSon60GGZofH7dc9JBh/Grk6GQ87r4V++WDyFtU=
+
+ingress:
+  enabled: false
+  className: nginx-wes
+  host: ubuntu.elastiscale.net
+  # Defaults to <release>-tls. Set this to reuse an existing TLS secret.
+  tlsSecretName: ""
+  annotations: {}
