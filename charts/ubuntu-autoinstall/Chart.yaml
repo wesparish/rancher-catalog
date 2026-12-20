@@ -2,5 +2,5 @@ apiVersion: v2
 name: ubuntu-autoinstall
 description: HTTPS NoCloud seed for installing Ubuntu Server from stock media
 type: application
-version: 0.1.2
+version: 0.1.3
 appVersion: "24.04"

@@ -18,12 +18,13 @@
   <p><strong>Rebuilding a cluster node?</strong> Follow the <a href="https://github.com/wesparish/rancher-catalog/blob/master/charts/ubuntu-autoinstall/README.md#preflight-before-rebuilding-a-cluster-node">Kubernetes, etcd, and Ceph preflight</a> before rebooting.</p>
   <h2>Boot the installer</h2>
   <ol>
-    <li>Connect the <a href="https://releases.ubuntu.com/noble/">Ubuntu Server 24.04 LTS ISO</a> as a virtual DVD in PiKVM. Boot the target from that DVD. The target needs network, DNS, and HTTPS access.</li>
+    <li>Use UEFI-only firmware mode (disable legacy CSM). Leave the Secure Boot setting unchanged. Connect the <a href="https://releases.ubuntu.com/noble/">Ubuntu Server 24.04 LTS ISO</a> in PiKVM and select its UEFI boot entry. If virtual CD/DVD mode offers no UEFI entry, reconnect the ISO in Flash Drive mode and select the UEFI USB entry. The target needs network, DNS, and HTTPS access.</li>
     <li>At GRUB, highlight <strong>Try or Install Ubuntu Server</strong> and press <kbd>e</kbd>. On the <code>linux</code> line with <code>/casper/vmlinuz</code>, add this before <code>---</code> (or at the end if there is no <code>---</code>):
       <pre><code>autoinstall ds=nocloud-net\;s=https://{{ .Values.ingress.host | html }}/24.04/</code></pre>
       Keep the backslash and trailing slash. Press <kbd>Ctrl</kbd>+<kbd>X</kbd> or <kbd>F10</kbd> to boot. If prompted to create a user, stop and check that the seed loaded before writing any disks.</li>
+    <li>Before writing disks, verify the installer booted in UEFI mode and can see the intended NIC, GPU (if required), and storage controller. Confirm the intended NIC can reach the seed.</li>
     <li>Choose <strong>Use an entire disk</strong> and select only the OS disk by model or serial. Leave <strong>Set up this disk as an LVM group</strong> checked and keep the guided size. Verify that no Ceph or data disk will be formatted.</li>
-    <li>When installation finishes, disconnect the virtual DVD and boot from the OS disk.</li>
+    <li>When installation finishes, disconnect the virtual media and boot the installed Ubuntu UEFI entry from the OS disk.</li>
   </ol>
   <h2>Grow root after first boot</h2>
   <p>From the Ansible controller, run the storage tasks against the new server. They grow the standard single-volume root online.</p>
