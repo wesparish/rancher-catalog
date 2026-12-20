@@ -29,6 +29,8 @@ curl -fsS https://ubuntu.elastiscale.net/24.04/meta-data
 
 Anyone who can change the seed can grant themselves access to the next install. Review changes to `sshAuthorizedKeys`; never add private keys, password hashes, or Rancher tokens. GitHub is not contacted at install time.
 
+Open [ubuntu.elastiscale.net](https://ubuntu.elastiscale.net/) in a browser to reach the current PiKVM quick start. Keep the versioned `/24.04/` URL in the installer boot arguments: NoCloud fetches `user-data` and `meta-data` directly from that path.
+
 ## Preflight before rebuilding a cluster node
 
 Skip this section for a new machine. Rebuild one cluster node at a time. Work from a surviving admin host and use a Kubernetes context that does not point directly at the node being rebuilt. Verify that the seed and ingress will still be reachable when that node is down.
