@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Ubuntu Server 24.04 with PiKVM</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.55 system-ui, sans-serif; }
+    li + li { margin-top: .75rem; }
+    pre { border: 1px solid GrayText; border-radius: .4rem; padding: .75rem; overflow-x: auto; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Install Ubuntu Server 24.04 with PiKVM</h1>
+  <p>Use the stock Ubuntu Server ISO. The installer pauses for storage selection, then creates <code>wes</code> with key-only SSH access.</p>
+  <p><strong>Rebuilding a cluster node?</strong> Follow the <a href="https://github.com/wesparish/rancher-catalog/blob/master/charts/ubuntu-autoinstall/README.md#preflight-before-rebuilding-a-cluster-node">Kubernetes, etcd, and Ceph preflight</a> before rebooting.</p>
+  <h2>Boot the installer</h2>
+  <ol>
+    <li>Connect the <a href="https://releases.ubuntu.com/noble/">Ubuntu Server 24.04 LTS ISO</a> as a virtual DVD in PiKVM. Boot the target from that DVD. The target needs network, DNS, and HTTPS access.</li>
+    <li>At GRUB, highlight <strong>Try or Install Ubuntu Server</strong> and press <kbd>e</kbd>. On the <code>linux</code> line with <code>/casper/vmlinuz</code>, add this before <code>---</code> (or at the end if there is no <code>---</code>):
+      <pre><code>autoinstall ds=nocloud-net\;s=https://{{ .Values.ingress.host | html }}/24.04/</code></pre>
+      Keep the backslash and trailing slash. Press <kbd>Ctrl</kbd>+<kbd>X</kbd> or <kbd>F10</kbd> to boot. If prompted to create a user, stop and check that the seed loaded before writing any disks.</li>
+    <li>Choose <strong>Use an entire disk</strong> and select only the OS disk by model or serial. Leave <strong>Set up this disk as an LVM group</strong> checked and keep the guided size. Verify that no Ceph or data disk will be formatted.</li>
+    <li>When installation finishes, disconnect the virtual DVD and boot from the OS disk.</li>
+  </ol>
+  <h2>Grow root after first boot</h2>
+  <p>From the Ansible controller, run the storage tasks against the new server. They grow the standard single-volume root online.</p>
+  <pre><code>cd ~/workspace/ansible-playbooks
+read -r -p 'New server IP or hostname: ' server
+.venv/bin/ansible-playbook -i "$server," -u wes site.yml --tags root-lvm</code></pre>
+  <p><a href="https://github.com/wesparish/rancher-catalog/blob/master/charts/ubuntu-autoinstall/README.md">Full install and rebuild instructions</a> · Seed files: <a href="user-data"><code>user-data</code></a> and <a href="meta-data"><code>meta-data</code></a></p>
+</main>
+</body>
+</html>

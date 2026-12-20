@@ -11,6 +11,8 @@ spec:
       {{- include "ubuntu-autoinstall.labels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/nginx-config: {{ .Files.Get "files/default.conf" | sha256sum | quote }}
       labels:
         {{- include "ubuntu-autoinstall.labels" . | nindent 8 }}
     spec:
@@ -41,6 +43,9 @@ spec:
             - name: seed
               mountPath: /usr/share/nginx/html
               readOnly: true
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -48,9 +53,17 @@ spec:
           configMap:
             name: {{ .Release.Name }}-seed
             items:
+              - key: index.html
+                path: 24.04/index.html
               - key: user-data
                 path: 24.04/user-data
               - key: meta-data
                 path: 24.04/meta-data
+        - name: nginx-config
+          configMap:
+            name: {{ .Release.Name }}-seed
+            items:
+              - key: default.conf
+                path: default.conf
         - name: tmp
           emptyDir: {}

@@ -6,6 +6,10 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-seed
 data:
+  index.html: |
+    {{- tpl (.Files.Get "files/index.html") . | nindent 4 }}
+  default.conf: |
+    {{- .Files.Get "files/default.conf" | nindent 4 }}
   meta-data: |
     instance-id: ubuntu-autoinstall-24-04
   user-data: |
