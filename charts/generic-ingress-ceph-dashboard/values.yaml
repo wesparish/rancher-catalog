@@ -1,9 +1,9 @@
-generic-ingress:
-  name: ceph
-  domainSuffix: elastiscale.net
-  auth: false
-  backendProtocol: #HTTPS
-  
-  endpoint:
-    targetIP: 172.16.1.107
-    targetPort: 8444
+host: ceph.elastiscale.net
+tlsSecret: ceph-elastiscale.net
+ingressClass: nginx-wes
+backendPort: 8444
+managers:
+  w-dock5: 172.16.1.107
+  w-dock7: 172.16.1.62
+  w-dock8: 172.16.1.63
+proxyImage: docker.io/library/haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
