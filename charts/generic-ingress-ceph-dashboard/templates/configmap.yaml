@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ceph-dashboard-proxy
+data:
+  haproxy.cfg: |
+    defaults
+      mode http
+      timeout connect 2s
+      timeout client 60s
+      timeout server 300s
+
+    frontend dashboard
+      bind :8444
+      default_backend managers
+
+    backend managers
+      option httpchk
+      http-check send meth GET uri / ver HTTP/1.1 hdr Host {{ .Values.host }}
+      http-check expect status 200
+      option redispatch
+      default-server inter 2s fall 2 rise 1
+      {{- range $name, $ip := .Values.managers }}
+      server {{ $name }} {{ $ip }}:{{ $.Values.backendPort }} check
+      {{- end }}
