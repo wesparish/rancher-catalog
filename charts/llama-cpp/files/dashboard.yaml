@@ -1,6 +1,6 @@
-title: Qwen4 35B · A30 Inference
-description: Serving performance, cache behavior, and resource headroom for Qwen4 on the A30.
-tags: [llama.cpp, qwen4, gpu, inference]
+title: '@model@ · @gpuName@ Inference'
+description: Serving performance, cache behavior, and resource headroom for @model@ on the @gpuName@.
+tags: [llama.cpp, llm, gpu, inference]
 refresh: 30s
 time: {from: now-6h, to: now}
 panels:
@@ -33,7 +33,7 @@ panels:
     unit: short
     description: Largest sequence (input plus output) reported in the selected time range.
     queries: [[Tokens, 'max(max_over_time(llamacpp:n_tokens_max@service@[$__range]))']]
-  - title: A30 VRAM free
+  - title: '@gpuName@ VRAM free'
     type: stat
     grid: [17, 0, 4, 4]
     unit: bytes
@@ -89,15 +89,15 @@ panels:
     max: 100
     description: Accepted MTP draft tokens divided by generated draft tokens. Windows without drafts are blank.
     queries: [[Draft tokens accepted, '100 * sum(rate(llamacpp:spec_decode_num_accepted_tokens_total@service@[$__rate_interval])) / (sum(rate(llamacpp:spec_decode_num_draft_tokens_total@service@[$__rate_interval])) > 0)', '#5794F2']]
-  - {title: 'Capacity · A30 and host RAM', type: row, grid: [0, 26, 24, 1]}
-  - title: A30 VRAM
+  - {title: 'Capacity · @gpuName@ and host RAM', type: row, grid: [0, 26, 24, 1]}
+  - title: '@gpuName@ VRAM'
     grid: [0, 27, 12, 7]
     unit: bytes
     description: Device-wide framebuffer use and allocatable free space from DCGM.
     queries:
       - [Used, 'max(DCGM_FI_DEV_FB_USED@gpu@) * 1048576', '#5794F2']
       - [Free, 'max(DCGM_FI_DEV_FB_FREE@gpu@) * 1048576', '#56A6A5']
-  - title: A30 utilization
+  - title: '@gpuName@ utilization'
     grid: [12, 27, 12, 7]
     unit: percent
     max: 100
@@ -121,7 +121,7 @@ panels:
     grid: [0, 41, 12, 7]
     unit: 'suffix: cores'
     queries: [[CPU cores, 'sum(rate(container_cpu_usage_seconds_total@pod@[$__rate_interval]))', '#5794F2']]
-  - title: A30 power and temperature
+  - title: '@gpuName@ power and temperature'
     grid: [12, 41, 12, 7]
     unit: watt
     queries:
@@ -147,6 +147,6 @@ panels:
     type: text
     grid: [0, 56, 24, 4]
     content: |-
-      **Scope:** `@release@` · llama.cpp · NVIDIA A30 on `@node@` · one slot · @context@-token context.
+      **Scope:** `@release@` · llama.cpp · NVIDIA @gpuName@ on `@node@` · @parallel@ concurrent slot(s) · @context@-token context.
 
       **Coverage:** The exporter does not provide per-request TTFT, inter-token latency, completion latency percentiles, request/error totals, or OpenCode compaction events. Use the streaming benchmark for client-side latency.
