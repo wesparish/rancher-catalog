@@ -67,7 +67,7 @@ The `disk` row in `lsblk` identifies the physical drive backing `/`. Use its mod
 
 **Automation:** If PiKVM controls are available, an agent can operate the remote console, send keystrokes, and attach or disconnect virtual media. Verify the target and confirm disk selections before starting installation.
 
-1. Use **UEFI-only** firmware mode (disable legacy CSM) for this Ubuntu 24.04 workflow. Record the existing firmware settings first. Secure Boot is a separate setting; don't change it just to disable CSM. Download an [official Ubuntu Server 24.04 LTS ISO](https://releases.ubuntu.com/noble/) and connect it in [PiKVM's Drive menu](https://docs.pikvm.org/msd/). Select the **UEFI** entry for the virtual media in the one-time boot menu. If virtual CD/DVD offers no UEFI entry, reconnect the same ISO in **Flash Drive** mode and select its UEFI USB entry. On `w-dock9` (MSI PRO B550M-VC WIFI), Flash Drive mode exposed the UEFI installer entry and the installer then detected the Mellanox NIC.
+1. Use **UEFI-only** firmware mode (disable legacy CSM) for this Ubuntu 24.04 workflow. Record the existing firmware settings first. Secure Boot is a separate setting; don't change it just to disable CSM. Download an [official Ubuntu Server 24.04 LTS ISO](https://releases.ubuntu.com/noble/), connect it in **Flash Drive** mode from [PiKVM's Drive menu](https://docs.pikvm.org/msd/), and select its **UEFI USB** entry in the target's one-time boot menu.
 2. At the Ubuntu GRUB menu, highlight **Try or Install Ubuntu Server** and press `e`. On the line that starts with `linux` and contains `/casper/vmlinuz`, add the arguments below **before** `---` (or at the end if there is no `---`). Keep the backslash before the semicolon and the trailing slash on the URL.
 
    ```text

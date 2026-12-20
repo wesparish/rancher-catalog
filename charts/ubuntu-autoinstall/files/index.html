@@ -18,7 +18,7 @@
   <p><strong>Rebuilding a cluster node?</strong> Follow the <a href="https://github.com/wesparish/rancher-catalog/blob/master/charts/ubuntu-autoinstall/README.md#preflight-before-rebuilding-a-cluster-node">Kubernetes, etcd, and Ceph preflight</a> before rebooting.</p>
   <h2>Boot the installer</h2>
   <ol>
-    <li>Use UEFI-only firmware mode (disable legacy CSM). Leave the Secure Boot setting unchanged. Connect the <a href="https://releases.ubuntu.com/noble/">Ubuntu Server 24.04 LTS ISO</a> in PiKVM and select its UEFI boot entry. If virtual CD/DVD mode offers no UEFI entry, reconnect the ISO in Flash Drive mode and select the UEFI USB entry. The target needs network, DNS, and HTTPS access.</li>
+    <li>Use UEFI-only firmware mode (disable legacy CSM). Leave the Secure Boot setting unchanged. Connect the <a href="https://releases.ubuntu.com/noble/">Ubuntu Server 24.04 LTS ISO</a> in PiKVM's <strong>Flash Drive</strong> mode. Select its <strong>UEFI USB</strong> entry in the target's one-time boot menu. The target needs network, DNS, and HTTPS access.</li>
     <li>At GRUB, highlight <strong>Try or Install Ubuntu Server</strong> and press <kbd>e</kbd>. On the <code>linux</code> line with <code>/casper/vmlinuz</code>, add this before <code>---</code> (or at the end if there is no <code>---</code>):
       <pre><code>autoinstall ds=nocloud-net\;s=https://{{ .Values.ingress.host | html }}/24.04/</code></pre>
       Keep the backslash and trailing slash. Press <kbd>Ctrl</kbd>+<kbd>X</kbd> or <kbd>F10</kbd> to boot. If prompted to create a user, stop and check that the seed loaded before writing any disks.</li>
