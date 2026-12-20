@@ -1,0 +1,26 @@
+{{- range $name, $m := .Values.models }}
+{{- $fullname := printf "%s-%s" $.Release.Name $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "llama-cpp.labels" (dict "root" $ "name" $name) | nindent 4 }}
+spec:
+  {{- if $m.service.nodePort }}
+  type: NodePort
+  externalTrafficPolicy: Local
+  {{- else }}
+  type: ClusterIP
+  {{- end }}
+  selector:
+    app: {{ $fullname }}
+  ports:
+    - name: http
+      port: {{ $m.service.port }}
+      targetPort: http
+      {{- with $m.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+{{- end }}

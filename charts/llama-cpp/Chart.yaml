@@ -1,0 +1,13 @@
+apiVersion: v2
+name: llama-cpp
+description: Multi-model llama.cpp serving for the local LLM coding stack, one server per pinned GGUF on a time-sliced NVIDIA GPU
+type: application
+version: 0.1.0
+appVersion: "v1.1.1"
+home: https://github.com/ggml-org/llama.cpp
+sources:
+  - https://github.com/ggml-org/llama.cpp
+  - https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+  - https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+  - https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF
+  - https://huggingface.co/Qwen/Qwen3-Embedding-4B-GGUF

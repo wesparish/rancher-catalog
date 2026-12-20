@@ -1,30 +1,46 @@
-{{- if .Values.dashboard.enabled }}
-{{- $cfg := .Values.dashboard }}
+{{- range $name, $m := .Values.models }}
+{{- if $m.dashboard.enabled }}
+{{- $fullname := printf "%s-%s" $.Release.Name $name }}
+{{- $cfg := $m.dashboard }}
 {{- $ds := dict "type" "prometheus" "uid" $cfg.prometheusDatasourceUid }}
-{{- $service := printf "{namespace=%q,service=%q}" .Release.Namespace .Release.Name }}
-{{- $pod := printf "namespace=%q,pod=~%q,container=\"llama-server\"" .Release.Namespace (printf "%s-.*" .Release.Name) }}
-{{- $node := required "Set nodeSelector.kubernetes.io/hostname to enable the Grafana dashboard" (index .Values.nodeSelector "kubernetes.io/hostname") }}
-{{- $nodeExporter := required "Set dashboard.nodeExporterInstance to the node exporter's Prometheus instance label" $cfg.nodeExporterInstance }}
+{{- $service := printf "{namespace=%q,service=%q}" $.Release.Namespace $fullname }}
+{{- $pod := printf "namespace=%q,pod=~%q,container=\"llama-server\"" $.Release.Namespace (printf "%s-.*" $fullname) }}
+{{- $node := required (printf "Set models.%s.nodeSelector.kubernetes.io/hostname to enable the Grafana dashboard" $name) (index $m.nodeSelector "kubernetes.io/hostname") }}
+{{- $nodeExporter := required (printf "Set models.%s.dashboard.nodeExporterInstance to the node exporter's Prometheus instance label" $name) $cfg.nodeExporterInstance }}
 {{- $replacements := dict
     "@generation@" (printf "sum(rate(llamacpp:tokens_predicted_total%s[$__rate_interval]))" $service)
     "@prefill@" (printf "sum(rate(llamacpp:prompt_tokens_total%s[$__rate_interval]))" $service)
     "@cached@" (printf "sum(rate(llamacpp:prompt_tokens_cached_total%s[$__rate_interval]))" $service)
     "@service@" $service "@pod@" (printf "{%s}" $pod)
     "@ramLimit@" (printf "{%s,resource=\"memory\",unit=\"byte\"}" $pod)
-    "@deploy@" (printf "{namespace=%q,deployment=%q}" .Release.Namespace .Release.Name)
-    "@gpu@" (printf "{Hostname=%q,modelName=\"NVIDIA A30\",gpu=%q}" $node $cfg.gpuIndex)
-    "@nodeExporter@" (quote $nodeExporter) "@context@" (toString .Values.llama.contextSize) }}
-{{- $dashboard := .Files.Get "files/dashboard.yaml" | fromYaml }}
+    "@deploy@" (printf "{namespace=%q,deployment=%q}" $.Release.Namespace $fullname)
+    "@gpu@" (printf "{Hostname=%q,modelName=%q,gpu=%q}" $node $cfg.gpuModel $cfg.gpuIndex)
+    "@gpuName@" (trimPrefix "NVIDIA " $cfg.gpuModel)
+    "@model@" $m.alias
+    "@parallel@" (toString $m.llama.parallel)
+    "@nodeExporter@" (quote $nodeExporter) "@context@" (toString $m.llama.contextSize) }}
+{{- $dashboard := $.Files.Get "files/dashboard.yaml" | fromYaml }}
+{{- with $dashboard.Error }}
+{{- fail (printf "Invalid Grafana dashboard template: %s" .) }}
+{{- end }}
+{{- range $field := list "title" "description" }}
+  {{- $text := index $dashboard $field }}
+  {{- range $key, $value := $replacements }}{{- $text = replace $key $value $text }}{{- end }}
+  {{- $_ := set $dashboard $field $text }}
+{{- end }}
 {{- $panels := list }}
 {{- range $i, $spec := $dashboard.panels }}
   {{- $type := default "timeseries" $spec.type }}
   {{- $grid := dict "x" (index $spec.grid 0) "y" (index $spec.grid 1) "w" (index $spec.grid 2) "h" (index $spec.grid 3) }}
-  {{- $panel := dict "id" (add1 $i) "title" $spec.title "type" $type "gridPos" $grid }}
+  {{- $title := $spec.title }}
+  {{- range $key, $value := $replacements }}{{- $title = replace $key $value $title }}{{- end }}
+  {{- $panel := dict "id" (add1 $i) "title" $title "type" $type "gridPos" $grid }}
   {{- if $spec.description }}{{- $_ := set $panel "description" $spec.description }}{{- end }}
   {{- if eq $type "row" }}
     {{- $_ := merge $panel (dict "collapsed" false "panels" (list)) }}
   {{- else if eq $type "text" }}
-    {{- $content := $spec.content | replace "@release@" (printf "%s/%s" $.Release.Namespace $.Release.Name) | replace "@node@" $node | replace "@context@" (toString $.Values.llama.contextSize) }}
+    {{- $content := $spec.content | replace "@release@" (printf "%s/%s" $.Release.Namespace $fullname) | replace "@node@" $node }}
+    {{- range $key, $value := $replacements }}{{- $content = replace $key $value $content }}{{- end }}
     {{- $_ := set $panel "options" (dict "mode" "markdown" "content" $content) }}
   {{- else }}
     {{- $targets := list }}
@@ -66,14 +82,16 @@
   {{- $panels = append $panels $panel }}
 {{- end }}
 {{- $_ := merge (set $dashboard "panels" $panels) (dict "uid" $cfg.uid "schemaVersion" 41 "version" 0 "timezone" "browser") }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ printf "%s-grafana-dashboard" .Release.Name | quote }}
+  name: {{ printf "%s-grafana-dashboard" $fullname | quote }}
   labels:
-    {{- include "qwen4-llama-cpp.labels" . | nindent 4 }}
+    {{- include "llama-cpp.labels" (dict "root" $ "name" $name) | nindent 4 }}
     grafana_dashboard: "1"
 data:
   {{ printf "%s.json" $cfg.uid | quote }}: |-
     {{- $dashboard | toPrettyJson | nindent 4 }}
+{{- end }}
 {{- end }}

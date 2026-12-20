@@ -1,0 +1,186 @@
+{{- range $name, $m := .Values.models }}
+{{- $fullname := printf "%s-%s" $.Release.Name $name }}
+{{- if not (has (int $m.replicaCount) (list 0 1)) }}
+{{- fail (printf "models.%s.replicaCount must be 0 or 1: each model uses one GPU slot and a node-local cache" $name) }}
+{{- end }}
+{{- $projector := default (dict "enabled" false) $m.model.projector }}
+{{- $compat := default (dict "enabled" false) $m.cudaCompat }}
+{{- $files := $m.model.files }}
+{{- if $projector.enabled }}
+{{- $files = append $files $projector }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "llama-cpp.labels" (dict "root" $ "name" $name) | nindent 4 }}
+spec:
+  replicas: {{ $m.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ $fullname }}
+  template:
+    metadata:
+      labels:
+        app: {{ $fullname }}
+        {{- include "llama-cpp.labels" (dict "root" $ "name" $name) | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        {{- toYaml $m.nodeSelector | nindent 8 }}
+      {{- with $m.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        {{- if $compat.enabled }}
+        - name: cuda-compat
+          image: {{ $compat.image | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              if [ ! -e /compat/.done ]; then
+                apt-get update -qq
+                apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+                curl --fail --location --silent --show-error --retry 3 -o /tmp/cuda-compat.deb {{ $compat.url | quote }}
+                echo "{{ $compat.sha256 }}  /tmp/cuda-compat.deb" | sha256sum -c -
+                mkdir -p /tmp/compat-root
+                dpkg-deb -x /tmp/cuda-compat.deb /tmp/compat-root
+                cp -a /tmp/compat-root/usr/local/cuda-12.8/compat/. /compat/
+                touch /compat/.done
+              fi
+          resources:
+            {{- toYaml $.Values.download.resources | nindent 12 }}
+          volumeMounts:
+            - name: cuda-compat
+              mountPath: /compat
+        {{- end }}
+        - name: download-model
+          image: {{ $.Values.download.image | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |-
+              {{- $.Files.Get "files/download.sh" | nindent 14 }}
+            - download-model
+            {{- range $files }}
+            - {{ .name | quote }}
+            - {{ .sha256 | quote }}
+            - {{ printf "%d" (int64 .bytes) | quote }}
+            - {{ printf "%s/%s" (trimSuffix "/" (default $m.model.baseURL .baseURL)) .name | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml $.Values.download.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: llama-server
+          image: {{ printf "%s:%s@%s" $.Values.image.repository $.Values.image.tag $.Values.image.digest | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["/app/llama-server"]
+          env:
+            {{- if $compat.enabled }}
+            - name: LD_LIBRARY_PATH
+              value: /cuda-compat
+            {{- end }}
+            {{- with $m.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          args:
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --model
+            - {{ printf "/models/%s" $m.model.entrypoint | quote }}
+            {{- if $projector.enabled }}
+            - --mmproj
+            - {{ printf "/models/%s" $projector.name | quote }}
+            {{- if $projector.cpuOnly }}
+            - --no-mmproj-offload
+            {{- end }}
+            {{- end }}
+            - --alias
+            - {{ $m.alias | quote }}
+            - --ctx-size
+            - {{ $m.llama.contextSize | quote }}
+            - --parallel
+            - {{ $m.llama.parallel | quote }}
+            - --n-gpu-layers
+            - all
+            - --flash-attn
+            - "on"
+            - --cache-type-k
+            - {{ $m.llama.cacheTypeK | quote }}
+            - --cache-type-v
+            - {{ $m.llama.cacheTypeV | quote }}
+            - --load-mode
+            - mmap
+            - --lazy-mode
+            - "on"
+            - --jinja
+            - --reasoning-format
+            - deepseek
+            {{- if gt (int $m.llama.draftTokens) 0 }}
+            - --spec-type
+            - draft-mtp
+            - --spec-draft-n-max
+            - {{ $m.llama.draftTokens | quote }}
+            {{- end }}
+            - --temp
+            - "1.0"
+            - --top-p
+            - "0.95"
+            - --top-k
+            - "20"
+            - --min-p
+            - "0.0"
+            - --no-ui
+            {{- if $m.metrics.enabled }}
+            - --metrics
+            {{- end }}
+            {{- with $m.llama.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            {{- toYaml $m.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            {{- if $compat.enabled }}
+            - name: cuda-compat
+              mountPath: /cuda-compat
+            {{- end }}
+      volumes:
+        - name: models
+          hostPath:
+            path: {{ $m.model.cachePath | quote }}
+            type: DirectoryOrCreate
+        {{- if $compat.enabled }}
+        - name: cuda-compat
+          emptyDir: {}
+        {{- end }}
+{{- end }}

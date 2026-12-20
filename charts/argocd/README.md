@@ -12,9 +12,9 @@ one.
 - `storage-app.yaml` — a separate, hand-written `Application` for `charts/storage/`'s static
   PV/PVC manifests, synced at wave `-1` (before everything else).
 
-`qwen4-35b` uses the tracked settings in `charts/qwen4-llama-cpp/values.yaml`. Before the first
-sync on the existing cluster, compare Argo CD's rendered manifests with
-`helm -n vllm get manifest qwen4-35b`.
+`llm-coding` uses the tracked settings in `charts/llama-cpp/values.yaml`. Before the first sync on
+an existing cluster with the Helm release, compare Argo CD's rendered manifests with
+`helm -n llm get manifest llm-coding`.
 
 ## Local development
 

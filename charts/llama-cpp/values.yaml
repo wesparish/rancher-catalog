@@ -1,0 +1,248 @@
+# Multi-model llama.cpp serving. One llama-server per entry under `models`; the
+# map key names every object (<release>-<key>) and each entry is fully
+# self-contained: pinned GGUF files, llama.cpp flags, node placement, service
+# exposure, and observability. All servers share the pinned llama.cpp image.
+#
+# Placement (NVIDIA device plugin time-slices each physical GPU into 4 slots):
+#   qwen4-35b          w-dock4  A30 24 GB  default/plan agent model, 256k ctx
+#   qwen3-5-9b         w-dock7  A2 16 GB   fast worker pool, 3x16k slots, thinking off
+#   qwen3-embedding-4b w-dock7  A2 16 GB   embeddings for bifrost semantic cache / RAG
+#   qwen3-vl-8b        w-dock9  A2 16 GB   vision model, shares the card with media pods
+#
+# The embedder shares w-dock7 with the fast worker. The vision model uses
+# w-dock9's fourth time-slice slot alongside Frigate, Plex, and Jellyfin.
+
+image:
+  repository: ghcr.io/ggml-org/llama.cpp
+  tag: server-cuda-v1.1.1
+  digest: sha256:ff3ec44c3a57184d30690f6873b7f420261c856b52b27bb1ab9e13a7f443c7d7
+  pullPolicy: IfNotPresent
+
+download:
+  image: curlimages/curl:8.17.0@sha256:43ebaa53d3806db6b1ce4353b6b26ae638ec1c167ee351524b05690f988bb20d
+  resources:
+    requests:
+      cpu: 250m
+      memory: 128Mi
+
+models:
+  qwen4-35b:
+    alias: qwen4-35b-a3b
+    replicaCount: 1
+    model:
+      cachePath: /var/lib/qwen4-35b
+      baseURL: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/UD-IQ4_XS
+      entrypoint: Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+      files:
+        - name: Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+          sha256: 513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c
+          bytes: 20516282464
+        - name: Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+          sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+          bytes: 11520258240
+      projector:
+        enabled: false
+        cpuOnly: true
+        baseURL: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c
+        name: mmproj-F16.gguf
+        sha256: 3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6
+        bytes: 899283200
+    llama:
+      contextSize: 262144
+      parallel: 1
+      cacheTypeK: q8_0
+      cacheTypeV: q4_0
+      draftTokens: 2
+      extraArgs:
+        - --n-cpu-moe
+        - "3"
+        - --override-tensor
+        - per_layer_token_embd=CPU
+    nodeSelector:
+      kubernetes.io/hostname: w-dock4
+      nvidia.com/gpu.product: NVIDIA-A30-SHARED
+    tolerations: []
+    resources:
+      requests:
+        cpu: "2"
+        memory: 4Gi
+      limits:
+        memory: 16Gi
+        nvidia.com/gpu: "1"
+    service:
+      port: 8080
+      nodePort: 32082
+      nodeHost: w-dock4.weshouse
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels: {}
+    dashboard:
+      enabled: true
+      uid: qwen4-a30-serving
+      prometheusDatasourceUid: prometheus
+      gpuModel: NVIDIA A30
+      gpuIndex: "0"
+      nodeExporterInstance: "172.16.1.168:9100"
+
+  qwen3-5-9b:
+    alias: qwen3.5-9b-fast
+    replicaCount: 1
+    # CUDA offload is working on w-dock7's A2 with kernel 6.8 and driver R580.
+    env:
+      - name: NVIDIA_DISABLE_REQUIRE
+        value: "1"
+    model:
+      cachePath: /var/lib/qwen3-5-9b
+      baseURL: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main
+      entrypoint: Qwen3.5-9B-Q4_K_M.gguf
+      files:
+        - name: Qwen3.5-9B-Q4_K_M.gguf
+          sha256: 03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8
+          bytes: 5680522464
+    llama:
+      contextSize: 49152
+      parallel: 3
+      cacheTypeK: q8_0
+      cacheTypeV: q8_0
+      draftTokens: 0
+      extraArgs:
+        - --reasoning-budget
+        - "0"
+        - --threads
+        - "6"
+    nodeSelector:
+      kubernetes.io/hostname: w-dock7
+      nvidia.com/gpu.product: NVIDIA-A2-SHARED
+    tolerations: []
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        memory: 12Gi
+        nvidia.com/gpu: "1"
+    service:
+      port: 8080
+      nodePort: 32083
+      nodeHost: w-dock7.weshouse
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels: {}
+    dashboard:
+      enabled: true
+      uid: qwen35-9b-a2-serving
+      prometheusDatasourceUid: prometheus
+      gpuModel: NVIDIA A2
+      gpuIndex: "0"
+      nodeExporterInstance: "172.16.1.62:9100"
+
+  qwen3-embedding-4b:
+    alias: qwen3-embedding-4b
+    replicaCount: 1
+    env:
+      - name: NVIDIA_DISABLE_REQUIRE
+        value: "1"
+    model:
+      cachePath: /var/lib/qwen3-embedding-4b
+      baseURL: https://huggingface.co/Qwen/Qwen3-Embedding-4B-GGUF/resolve/main
+      entrypoint: Qwen3-Embedding-4B-Q5_K_M.gguf
+      files:
+        - name: Qwen3-Embedding-4B-Q5_K_M.gguf
+          sha256: 9fd05563211c2d69d74abb8769fa92983a102d11575b2517a119b0037dff217c
+          bytes: 2888936736
+    llama:
+      contextSize: 16384
+      parallel: 2
+      cacheTypeK: q8_0
+      cacheTypeV: q8_0
+      draftTokens: 0
+      extraArgs:
+        - --embeddings
+    nodeSelector:
+      kubernetes.io/hostname: w-dock7
+      nvidia.com/gpu.product: NVIDIA-A2-SHARED
+    tolerations: []
+    resources:
+      requests:
+        cpu: "1"
+        memory: 1Gi
+      limits:
+        memory: 6Gi
+        nvidia.com/gpu: "1"
+    service:
+      port: 8080
+      nodePort: 32085
+      nodeHost: w-dock7.weshouse
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels: {}
+    dashboard:
+      enabled: true
+      uid: qwen3-embedding-4b-a2-serving
+      prometheusDatasourceUid: prometheus
+      gpuModel: NVIDIA A2
+      gpuIndex: "0"
+      nodeExporterInstance: "172.16.1.62:9100"
+
+  qwen3-vl-8b:
+    alias: qwen3-vl-8b
+    replicaCount: 1
+    # w-dock9's R550 driver relies on CUDA 12.x minor-version compatibility.
+    env:
+      - name: NVIDIA_DISABLE_REQUIRE
+        value: "1"
+    model:
+      cachePath: /var/lib/qwen3-vl-8b
+      baseURL: https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main
+      entrypoint: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+      files:
+        - name: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+          sha256: 108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89
+          bytes: 5027785568
+      projector:
+        enabled: true
+        cpuOnly: false
+        baseURL: https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/main
+        name: mmproj-F16.gguf
+        sha256: d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4
+        bytes: 1159030336
+    llama:
+      contextSize: 49152
+      parallel: 1
+      cacheTypeK: q8_0
+      cacheTypeV: q8_0
+      draftTokens: 0
+      extraArgs: []
+    nodeSelector:
+      kubernetes.io/hostname: w-dock9
+      nvidia.com/gpu.product: NVIDIA-A2-SHARED
+    tolerations: []
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        memory: 10Gi
+        nvidia.com/gpu: "1"
+    service:
+      port: 8080
+      nodePort: 32084
+      nodeHost: w-dock9.weshouse
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+        labels: {}
+    dashboard:
+      enabled: true
+      uid: qwen3-vl-8b-a2-serving
+      prometheusDatasourceUid: prometheus
+      gpuModel: NVIDIA A2
+      gpuIndex: "0"
+      nodeExporterInstance: "172.16.1.67:9100"
