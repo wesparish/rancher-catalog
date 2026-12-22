@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bifroest-wes.fullname" . }}
+  labels:
+    {{- include "bifroest-wes.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # Single replica holds a session lock on the shared PVC; a rolling-update
+  # surge would start a second pod against the same lock and crash-loop it.
+  # Recreate terminates the old pod before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "bifroest-wes.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/configuration: {{ include (print $.Template.BasePath "/secret-configuration.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "bifroest-wes.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "bifroest-wes.serviceAccountName" . }}
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if .Values.persistence.enabled }}
+      # bifroest persists instance runtime state on the PVC and refuses to start
+      # from stale/corrupt state (e.g. left behind by an unclean shutdown). Clear
+      # it on every start so restarts are self-healing; user sessions (sessions/)
+      # and the host key (ssh/host) are untouched.
+      initContainers:
+        - name: clear-runtime-state
+          image: {{ .Values.runtimeStateCleanerImage | default "busybox:1.36" }}
+          command:
+            - sh
+            - -c
+            - rm -f {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest-runtime-key {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest-runtime-state {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest.lock
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: {{ include "bifroest-wes.dataDir" . }}
+      {{- end }}
+      containers:
+        - name: bifroest
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /usr/bin/bifroest
+          args:
+            - serve
+            - --configuration=/etc/engity/bifroest/configuration.yaml
+          ports:
+            - name: ssh
+              containerPort: {{ .Values.service.ssh.targetPort }}
+              protocol: TCP
+            - name: https
+              containerPort: {{ .Values.service.https.targetPort }}
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/engity/bifroest
+              readOnly: true
+            - name: gateway
+              mountPath: /run/bifroest/gateway
+              readOnly: true
+            {{- if (include "bifroest-wes.tlsSecretName" .) }}
+            - name: tls
+              mountPath: /etc/engity/bifroest/tls
+              readOnly: true
+            {{- end }}
+            {{- if .Values.persistence.enabled }}
+            - name: data
+              mountPath: {{ include "bifroest-wes.dataDir" . }}
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+          {{- if .Values.probes.enabled }}
+          livenessProbe:
+            tcpSocket:
+              port: ssh
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: ssh
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: 10
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: configuration
+          secret:
+            secretName: {{ include "bifroest-wes.configSecretName" . }}
+            defaultMode: 0400
+        - name: gateway
+          secret:
+            secretName: {{ .Values.gateway.existingSecret }}
+            defaultMode: 0400
+        {{- if (include "bifroest-wes.tlsSecretName" .) }}
+        - name: tls
+          secret:
+            secretName: {{ include "bifroest-wes.tlsSecretName" . }}
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default .Values.persistence.name }}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

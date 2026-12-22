@@ -1,0 +1,16 @@
+apiVersion: v2
+name: bifroest-wes
+description: |
+  Engity's Bifröst SSH gateway: internet SSH (pfSense -> MetalLB LoadBalancer)
+  authenticated via OIDC code flow (PKCE) against Authentik with 2FA, then
+  gatewayed to internal SSH targets. Unrelated to the "bifrost" LLM gateway.
+type: application
+version: 0.1.0
+appVersion: "1.2.1"
+keywords:
+  - ssh
+  - gateway
+  - oidc
+  - authentik
+maintainers:
+  - name: wes

@@ -1,0 +1,39 @@
+{{- /*
+Static CephFS PV, matching the cluster's existing pattern (bifrost-data).
+Only created when persistence.createPV is true and no existingClaim is set.
+The rootPath directory must exist on the CephFS and be writable by UID/GID
+10001 (fsGroup in the Deployment).
+*/}}
+{{- if and .Values.persistence.enabled .Values.persistence.createPV (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.persistence.name }}
+  labels:
+    {{- include "bifroest-wes.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .Values.persistence.size }}
+  accessModes:
+    {{- toYaml .Values.persistence.accessModes | nindent 4 }}
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  volumeMode: Filesystem
+  csi:
+    driver: {{ .Values.persistence.cephfs.csidriver }}
+    volumeHandle: {{ .Values.persistence.name }}
+    fsType: ext4
+    volumeAttributes:
+      clusterID: {{ .Values.persistence.cephfs.clusterID | quote }}
+      fsName: {{ .Values.persistence.cephfs.fsName | quote }}
+      rootPath: {{ .Values.persistence.cephfs.rootPath | quote }}
+      staticVolume: "true"
+    nodeStageSecretRef:
+      name: {{ .Values.persistence.cephfs.nodeStageSecretRef.name }}
+      namespace: {{ .Values.persistence.cephfs.nodeStageSecretRef.namespace }}
+  claimRef:
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    name: {{ .Values.persistence.name }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

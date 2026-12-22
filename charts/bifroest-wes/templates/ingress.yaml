@@ -1,0 +1,37 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "bifroest-wes.fullname" . }}
+  labels:
+    {{- include "bifroest-wes.labels" . | nindent 4 }}
+  annotations:
+    # bifroest enforces strict SNI (TLS alert 80 on unknown/missing names);
+    # nginx's default upstream SNI is the internal upstream name.
+    # ingress-nginx has no proxy-ssl-name annotation, so pin it via snippet.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_ssl_name {{ .Values.hostname }};
+      proxy_ssl_server_name on;
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  tls:
+    - hosts:
+        - {{ .Values.hostname }}
+      secretName: {{ include "bifroest-wes.tlsSecretName" . }}
+  rules:
+    - host: {{ .Values.hostname }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "bifroest-wes.fullname" . }}
+                port:
+                  name: https
+{{- end }}

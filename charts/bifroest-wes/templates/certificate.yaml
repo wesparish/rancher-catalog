@@ -1,0 +1,19 @@
+{{- if .Values.certificate.create }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "bifroest-wes.fullname" . }}-tls
+  labels:
+    {{- include "bifroest-wes.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "bifroest-wes.fullname" . }}-tls
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: {{ .Values.certificate.issuer }}
+  dnsNames:
+    - {{ .Values.hostname }}
+  usages:
+    - digital signature
+    - key encipherment
+{{- end }}

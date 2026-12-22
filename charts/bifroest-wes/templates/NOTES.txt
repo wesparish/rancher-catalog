@@ -1,0 +1,18 @@
+bifroest SSH gateway deployed.
+
+1. Wait for the LoadBalancer IP:
+     kubectl -n {{ .Release.Namespace }} get svc {{ include "bifroest-wes.fullname" . }} -w
+
+2. Point pfSense WAN 22 at it (443/80 stay on the shared nginx ingress,
+   which routes {{ .Values.hostname }} to this release):
+     WAN 22  -> <LB_IP>:22
+
+3. Wait for the TLS certificate + pod, then first login:
+     kubectl -n {{ .Release.Namespace }} get certificate,pods -w
+     ssh {{ (index .Values.targets 0).name }}@{{ .Values.hostname }}
+
+4. Distribute bifroest's host key to clients:
+     kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "bifroest-wes.fullname" . }} -- \
+       /usr/bin/bifroest key export host \
+       --configuration=/etc/engity/bifroest/configuration.yaml \
+       --address=localhost:{{ .Values.service.ssh.targetPort }} > bifroest_known_hosts
