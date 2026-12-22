@@ -937,7 +937,7 @@ data:
 
         # An ntfy access token to authenticate with instead of
         # username/password.
-        # access_token: REDACTED
+        # access_token:
 
         # start:
             # The title of the message.
@@ -1112,7 +1112,7 @@ data:
     # pagerduty:
         # PagerDuty integration key used to notify PagerDuty
         # when a backup errors.
-        # integration_key: REDACTED
+        # integration_key:
 
     # Configuration for a monitoring integration with Cronhub. Create an
     # account at https://cronhub.io if you'd like to use this service. See

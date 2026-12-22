@@ -14,6 +14,12 @@ telegraf:
       valueFrom:
         fieldRef:
           fieldPath: spec.nodeName
+    # Create telegraf-pdu-scrape-influxdb with a token key in the release namespace.
+    - name: INFLUX_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: telegraf-pdu-scrape-influxdb
+          key: token
     - name: POD_NAME
       valueFrom:
         fieldRef:
@@ -30,7 +36,7 @@ telegraf:
        - influxdb_v2:
            urls:
              - "http://influxdb-influxdb2.influxdb"
-           token: REDACTED
+           token: ${INFLUX_TOKEN}
            organization: default
            bucket: pdu-scrape
        - file:
