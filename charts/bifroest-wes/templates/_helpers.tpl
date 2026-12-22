@@ -41,9 +41,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s-configuration" (include "bifroest-wes.fullname" .) }}
 {{- end }}
 
-{{- /* Writable state directory (PVC mount): host keys and session storage. */ -}}
+{{- /* Writable state directory (PVC mount): host keys. */ -}}
 {{- define "bifroest-wes.dataDir" -}}
 /var/lib/engity/bifroest
+{{- end }}
+
+{{- /* Session storage and its sibling runtime metadata share this volume. */ -}}
+{{- define "bifroest-wes.sessionStateDir" -}}
+/run/bifroest/session-state
 {{- end }}
 
 {{- /* TLS secret for tls.mode: secret — explicit existingSecret wins, else

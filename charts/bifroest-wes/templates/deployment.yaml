@@ -6,9 +6,7 @@ metadata:
     {{- include "bifroest-wes.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  # Single replica holds a session lock on the shared PVC; a rolling-update
-  # surge would start a second pod against the same lock and crash-loop it.
-  # Recreate terminates the old pod before the new one starts.
+  # Replace the pod before mounting the single-writer host-key volume again.
   strategy:
     type: Recreate
   selector:
@@ -32,28 +30,6 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
-      {{- if .Values.persistence.enabled }}
-      # bifroest persists instance runtime state on the PVC and refuses to start
-      # from stale/corrupt state (e.g. left behind by an unclean shutdown). Clear
-      # it on every start so restarts are self-healing; user sessions (sessions/)
-      # and the host key (ssh/host) are untouched.
-      initContainers:
-        - name: clear-runtime-state
-          image: {{ .Values.runtimeStateCleanerImage | default "busybox:1.36" }}
-          command:
-            - sh
-            - -c
-            - rm -f {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest-runtime-key {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest-runtime-state {{ include "bifroest-wes.dataDir" . }}/.sessions.bifroest.lock
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          volumeMounts:
-            - name: data
-              mountPath: {{ include "bifroest-wes.dataDir" . }}
-      {{- end }}
       containers:
         - name: bifroest
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -92,6 +68,8 @@ spec:
             - name: data
               mountPath: {{ include "bifroest-wes.dataDir" . }}
             {{- end }}
+            - name: session-state
+              mountPath: {{ include "bifroest-wes.sessionStateDir" . }}
             - name: tmp
               mountPath: /tmp
           {{- if .Values.probes.enabled }}
@@ -128,6 +106,8 @@ spec:
           persistentVolumeClaim:
             claimName: {{ .Values.persistence.existingClaim | default .Values.persistence.name }}
         {{- end }}
+        - name: session-state
+          emptyDir: {}
         - name: tmp
           emptyDir: {}
       {{- with .Values.nodeSelector }}

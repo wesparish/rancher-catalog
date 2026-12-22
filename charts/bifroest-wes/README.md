@@ -172,8 +172,11 @@ authorization rejected after login.
   seccomp `RuntimeDefault` (per upstream guidance).
 - The Service uses `publishNotReadyAddresses: true` so the ingress can
   reach the listener before probe gating.
-- Host keys and sessions live on the `bifroest-data` PVC — back it up or
-  clients will see host-key changes after data loss. The TLS cert lives in
-  the cert-manager secret (`bifroest-tls`).
+- The SSH host key lives on the `bifroest-data` PVC — back it up or clients
+  will see host-key changes after data loss. The TLS cert lives in the
+  cert-manager secret (`bifroest-tls`).
+- Login sessions and their runtime metadata live together on a pod-local
+  volume. A new pod requires a fresh login; old sessions on the PVC are
+  not reused or deleted by the chart.
 - Upgrade: bump `image.tag` to a new full version (e.g. `1.2.2`); check
   [upgrade notes](https://bifroest.engity.org/v1.2.1/setup/upgrade/) first.
