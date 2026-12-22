@@ -106,6 +106,12 @@ telegraf-ds:
       valueFrom:
         fieldRef:
           fieldPath: spec.nodeName
+    # Create telegraf-ds-influxdb with a token key in the release namespace.
+    - name: INFLUX_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: telegraf-ds-influxdb
+          key: token
     - name: POD_NAME
       valueFrom:
         fieldRef:
@@ -118,7 +124,7 @@ telegraf-ds:
        - influxdb_v2:
            urls:
              - "http://influxdb-influxdb2.influxdb"
-           token: REDACTED
+           token: ${INFLUX_TOKEN}
            organization: default
            bucket: telegraf-miner
 #       - file:
