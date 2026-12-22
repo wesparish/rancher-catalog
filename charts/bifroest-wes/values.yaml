@@ -1,0 +1,188 @@
+# bifroest-wes — Engity's Bifröst SSH gateway
+#
+# Internet SSH: pfSense WAN 22 -> MetalLB LoadBalancer -> bifroest pod.
+# HTTPS (OIDC callback + WebUI): https://<hostname> via the shared nginx
+# ingress (WAN 443/80 stay there for all *.elastiscale.net services).
+# Auth: OIDC authorization-code flow (PKCE) against Authentik
+#       (https://authentik.elastiscale.net), restricted to the "ssh" group
+#       (only user `wes` for now), 2FA enforced by Authentik.
+# Targets: one bifroest flow per internal SSH host (see `targets` below).
+#
+# NOTE: unrelated to the `bifrost` namespace (LLM gateway). This chart uses
+# the `bifroest` namespace (install with -n bifroest --create-namespace).
+
+# Keep resource names clean (release "bifroest" -> "bifroest", not
+# "bifroest-bifroest-wes").
+nameOverride: bifroest
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/engity-com/bifroest
+  # Bifröst publishes full-version tags only.
+  tag: "1.2.1"
+  pullPolicy: IfNotPresent
+
+# Public hostname clients reach; used for the OIDC redirect URI
+# (https://<hostname>/login/callback) and the TLS certificate.
+# Must resolve (via pfSense WAN 47.186.70.75): port 22 to this release's
+# LoadBalancer, port 443 to the nginx ingress (which routes this hostname).
+hostname: ssh.elastiscale.net
+
+service:
+  type: LoadBalancer
+  # Pinned to the first free MetalLB pool IP (172.16.1.220-172.16.1.240,
+  # see metallb-wes); the pfSense SSH forwards target it.
+  loadBalancerIP: 172.16.1.220
+  annotations: {}
+  # bifroest listens on unprivileged ports (pod runs as UID 10001);
+  # the Service maps the public ports onto them.
+  ssh:
+    port: 22        # public (pfSense WAN 22 forwards here)
+    targetPort: 2222
+  https:
+    port: 443       # ingress backend (https://<hostname>); also via the LB IP
+    targetPort: 8443
+
+tls:
+  # secret — mount a kubernetes.io/tls secret (default: the Certificate
+  #          below creates "<fullname>-tls"; bifroest hot-reloads renewed
+  #          cert files). Or set `existingSecret` to any pre-made secret.
+  # acme   — bifroest fetches/renews its own Let's Encrypt certificate
+  #          (TLS-ALPN-01). Only possible when WAN 443 goes DIRECTLY to this
+  #          LoadBalancer — not here: WAN 443 is shared with the nginx
+  #          ingress, and a regular HTTP ingress cannot forward TLS-ALPN-01.
+  mode: secret
+  acme:
+    email: wes@elastiscale.net
+    # caServer: https://acme-v02.api.letsencrypt.org/directory
+  # Used only when mode: secret and certificate.create is false. Keys
+  # tls.crt / tls.key. Example:
+  #   kubectl -n bifroest create secret tls bifroest-tls \
+  #     --cert=ssh.elastiscale.net.crt --key=ssh.elastiscale.net.key
+  existingSecret: ""
+
+# Route https://<hostname> through the cluster's nginx ingress. WAN 443/80
+# are shared with all other *.elastiscale.net services and stay there; the
+# ingress re-encrypts to bifroest's TLS listener (backend-protocol HTTPS).
+# bifroest enforces strict SNI, so the chart pins the upstream SNI to
+# `hostname` via a configuration snippet. ingress-nginx v1.12.0+ rates
+# snippets Critical — the controller configmap needs
+# `annotations-risk-level: "Critical"` + `allow-snippet-annotations: "true"`.
+# annotations below are merged on top.
+ingress:
+  enabled: true
+  className: nginx-wes
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+
+# cert-manager Certificate for <hostname> (HTTP-01 via the shared ingress;
+# WAN 80 must reach the ingress — true cluster-wide). Pairs with
+# tls.mode: secret; set certificate.create false when using existingSecret.
+certificate:
+  create: true
+  issuer: letsencrypt-production
+
+oidc:
+  # Authentik OAuth2/OpenID Provider slug "bifroest" (confidential client).
+  # Redirect URI registered in Authentik: https://ssh.elastiscale.net/login/callback
+  issuer: https://authentik.elastiscale.net/application/o/bifroest/
+  scopes:
+    - openid
+    - profile
+    - email
+    - offline_access
+  # Restrict logins to members of this Authentik group (ID-token `groups`
+  # claim; authentik's default profile scope mapping emits it — the provider
+  # must have "include claims in id_token" enabled). Empty string disables.
+  allowedGroup: ssh
+  # clientId/clientSecret source:
+  #   existingSecret — secret with `clientId`/`clientSecret` keys (read via
+  #     helm `lookup` at install time; create it BEFORE `helm install`):
+  #       kubectl -n bifroest create secret generic bifroest-oidc \
+  #         --from-literal=clientId=<provider client id> \
+  #         --from-literal=clientSecret=<provider secret>
+  #   inline — use the clientId/clientSecret values below (kept out of git;
+  #     pass with --set from ~/.env, e.g. BIFROEST_SSH_CLIENT_ID).
+  credentialSource: existingSecret
+  existingSecret: bifroest-oidc
+  clientId: ""
+  clientSecret: ""
+
+# One bifroest flow per target (a flow's SSH environment reaches exactly one
+# address). Clients select a flow by slug: ssh <name>@ssh.elastiscale.net.
+targets:
+  - name: w-dock5
+    address: 172.16.1.107:22
+    user: wes
+  - name: wes-desktop-ubuntu
+    address: 172.16.1.139:22
+    user: wes
+  - name: w-dock4
+    address: 172.16.1.64:22
+    user: wes
+  - name: w-dock7
+    address: 172.16.1.62:22
+    user: wes
+  - name: w-dock8
+    address: 172.16.1.63:22
+    user: wes
+  - name: w-dock9
+    address: 172.16.1.67:22
+    user: wes
+
+gateway:
+  # Secret mounted read-only at /run/bifroest/gateway with:
+  #   id_target           unencrypted private key offered to the targets
+  #   target_known_hosts  OpenSSH known_hosts entries for ALL target hosts
+  # Create it before install (see README for keygen + known_hosts steps):
+  #   kubectl -n bifroest create secret generic bifroest-gateway \
+  #     --from-file=id_target=./id_target \
+  #     --from-file=target_known_hosts=./known_hosts
+  existingSecret: bifroest-gateway
+  # Extra environment tuning applied to every target flow.
+  portForwardingAllowed: false
+
+persistence:
+  enabled: true
+  # The cluster has no StorageClass; volumes are pre-provisioned CephFS PVs
+  # (pattern: bifrost-data). Set existingClaim to reuse a pre-bound PVC and
+  # createPV: false, or let this chart create both from `cephfs` settings.
+  existingClaim: ""
+  name: bifroest-data
+  size: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  createPV: true
+  cephfs:
+    csidriver: cephfs.csi.ceph.com
+    clusterID: 6c2190ab-5525-4345-8dba-8c3151c4e530
+    fsName: test1
+    # Directory on the CephFS filesystem (must exist / be writable by 10001).
+    rootPath: /k8s-volumes/bifroest-data/
+    nodeStageSecretRef:
+      name: csi-cephfs-secret
+      namespace: ceph-csi
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# TCP probes on the internal SSH listener (independent of TLS/ACME state).
+probes:
+  enabled: true
+  initialDelaySeconds: 10
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
