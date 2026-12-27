@@ -21,6 +21,11 @@ udpPortStart: 40000
 udpPortEnd: 40100
 
 replicaCount: 1
+nodeSelector: {}
+# Set Recreate to avoid simultaneous host-port bindings during an update.
+deploymentStrategy: {}
+# Use ClusterFirstWithHostNet when the pod needs cluster DNS.
+dnsPolicy: ""
 
 # Persistent storage for server data (mounted at /moonlight-web/server/)
 persistence:
