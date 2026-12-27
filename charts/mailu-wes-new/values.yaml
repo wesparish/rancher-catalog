@@ -1,6 +1,5 @@
-# Release-specific: use existing secrets (do not store passwords in values).
-# On upgrade, Mailu subchart requires roundcube password at render time; pass with:
-#   --set global.database.roundcube.password=$(kubectl get secret -n mailu-new mailu-roundcube -o jsonpath="{.data.roundcube-db-password}" | base64 -d)
+# Use existing Secret references; no passwords are needed for rendering.
+# The committed dependency archive includes the adjacent Mailu 2.1.2 patch.
 mailu:
   # kubectl -n mailu-new create secret generic mailu-new-secret \
   #   --from-literal=secret-key=<random secret key>

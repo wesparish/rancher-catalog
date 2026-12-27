@@ -6,9 +6,13 @@ metadata:
     app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}-gotify
     helm.sh/chart: {{ include "rocketchat-wes.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}-gotify
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:
   replicas: 1
+  {{- with .Values.deploymentStrategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}-gotify
@@ -21,7 +25,7 @@ spec:
     spec:
       containers:
         - name: {{ .Chart.Name }}-gotify
-          image: "{{ .Values.image.gotify.repository }}:{{ .Values.image.gotify.tag }}"
+          image: {{ include "rocketchat-wes.image" .Values.image.gotify | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http

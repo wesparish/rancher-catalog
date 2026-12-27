@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}-gotify
     helm.sh/chart: {{ include "rocketchat-wes.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}-gotify
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:
   type: {{ .Values.service.type }}
   ports:

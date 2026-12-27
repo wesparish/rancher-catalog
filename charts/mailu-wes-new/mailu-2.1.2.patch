@@ -1,0 +1,366 @@
+diff -r original/mailu/templates/_helpers.tpl dependency/mailu/templates/_helpers.tpl
+--- original/mailu/templates/_helpers.tpl
++++ dependency/mailu/templates/_helpers.tpl
+@@ -46,6 +46,15 @@
+ {{- end -}}
+ {{- end -}}
+ 
++{{/* Use an exact image reference when supplied, otherwise render the normal repository and tag. */}}
++{{- define "mailu.imageRef" -}}
++{{- if .image.ref -}}
++    {{- .image.ref -}}
++{{- else -}}
++    {{- printf "%s/%s:%s" .registry .image.repository (default .defaultTag .image.tag) -}}
++{{- end -}}
++{{- end -}}
++
+ {{/*
+ Get the cluster domain name or default to cluster.local
+ */}}
+diff -r original/mailu/templates/admin/deployment.yaml dependency/mailu/templates/admin/deployment.yaml
+--- original/mailu/templates/admin/deployment.yaml
++++ dependency/mailu/templates/admin/deployment.yaml
+@@ -65,7 +65,7 @@
+       {{- end }}
+       containers:
+         - name: admin
+-          image: {{ .Values.imageRegistry }}/{{ .Values.admin.image.repository }}:{{ default (include "mailu.version" .) .Values.admin.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.admin.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.admin.image.pullPolicy }}
+           {{- if .Values.admin.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.admin.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/clamav/service-headless.yaml dependency/mailu/templates/clamav/service-headless.yaml
+--- original/mailu/templates/clamav/service-headless.yaml
++++ dependency/mailu/templates/clamav/service-headless.yaml
+@@ -10,21 +10,12 @@
+     {{- if .Values.commonLabels }}
+     {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
+     {{- end }}
+-  annotations:
+-    {{- if .Values.clamav.service.annotations }}
+-    {{- include "common.tplvalues.render" ( dict "value" .Values.clamav.service.annotations "context" $) | nindent 4 }}
+-    {{- end }}
+-    # Use this annotation in addition to the actual publishNotReadyAddresses
+-    # field below because the annotation will stop being respected soon but the
+-    # field is broken in some versions of Kubernetes:
+-    # https://github.com/kubernetes/kubernetes/issues/58662
+-    service.alpha.kubernetes.io/tolerate-unready-endpoints: "true"
++  {{- if .Values.clamav.service.annotations }}
++  annotations: {{- include "common.tplvalues.render" (dict "value" .Values.clamav.service.annotations "context" $) | nindent 4 }}
++  {{- end }}
+ spec:
+   type: ClusterIP
+   clusterIP: None
+-  # We want all pods in the StatefulSet to have their addresses published for
+-  # the sake of the other Postgresql pods even before they're ready, since they
+-  # have to be able to talk to each other in order to become ready.
+   publishNotReadyAddresses: true
+   selector: {{- include "common.labels.matchLabels" . | nindent 4 }}
+     app.kubernetes.io/component: clamav
+diff -r original/mailu/templates/clamav/statefulset.yaml dependency/mailu/templates/clamav/statefulset.yaml
+--- original/mailu/templates/clamav/statefulset.yaml
++++ dependency/mailu/templates/clamav/statefulset.yaml
+@@ -67,7 +67,7 @@
+       {{- end }}
+       containers:
+         - name: clamav
+-          image: {{ .Values.clamav.image.registry }}/{{ .Values.clamav.image.repository }}:{{ .Values.clamav.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.clamav.image "registry" .Values.clamav.image.registry) }}
+           imagePullPolicy: {{ .Values.clamav.image.pullPolicy }}
+           {{- if .Values.clamav.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.clamav.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+@@ -104,7 +104,9 @@
+           {{- if .Values.clamav.resources }}
+           resources: {{- toYaml .Values.clamav.resources | nindent 12 }}
+           {{- end }}
+-          {{- if .Values.clamav.startupProbe.enabled }}
++          {{- if .Values.clamav.customStartupProbe }}
++          startupProbe: {{- toYaml .Values.clamav.customStartupProbe | nindent 12 }}
++          {{- else if .Values.clamav.startupProbe.enabled }}
+           startupProbe: {{- include "common.tplvalues.render" (dict "value" (omit .Values.clamav.startupProbe "enabled") "context" $) | nindent 12 }}
+             exec:
+               command:
+@@ -112,7 +114,9 @@
+                 - -c
+                 - 'kill -0 `cat /tmp/clamd.pid` && kill -0 `cat /tmp/freshclam.pid`'
+           {{- end }}
+-          {{- if .Values.clamav.livenessProbe.enabled }}
++          {{- if .Values.clamav.customLivenessProbe }}
++          livenessProbe: {{- toYaml .Values.clamav.customLivenessProbe | nindent 12 }}
++          {{- else if .Values.clamav.livenessProbe.enabled }}
+           livenessProbe: {{- include "common.tplvalues.render" (dict "value" (omit .Values.clamav.livenessProbe "enabled") "context" $) | nindent 12 }}
+             exec:
+               command:
+@@ -120,7 +124,9 @@
+                 - -c
+                 - 'kill -0 `cat /tmp/clamd.pid` && kill -0 `cat /tmp/freshclam.pid`'
+           {{- end }}
+-          {{- if .Values.clamav.readinessProbe.enabled }}
++          {{- if .Values.clamav.customReadinessProbe }}
++          readinessProbe: {{- toYaml .Values.clamav.customReadinessProbe | nindent 12 }}
++          {{- else if .Values.clamav.readinessProbe.enabled }}
+           readinessProbe: {{- include "common.tplvalues.render" (dict "value" (omit .Values.clamav.readinessProbe "enabled") "context" $) | nindent 12 }}
+             exec:
+               command:
+diff -r original/mailu/templates/dovecot/deployment.yaml dependency/mailu/templates/dovecot/deployment.yaml
+--- original/mailu/templates/dovecot/deployment.yaml
++++ dependency/mailu/templates/dovecot/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: dovecot
+-          image: {{ .Values.imageRegistry }}/{{ .Values.dovecot.image.repository }}:{{ default (include "mailu.version" .) .Values.dovecot.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.dovecot.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.dovecot.image.pullPolicy }}
+           {{- if .Values.dovecot.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.dovecot.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/fetchmail/deployment.yaml dependency/mailu/templates/fetchmail/deployment.yaml
+--- original/mailu/templates/fetchmail/deployment.yaml
++++ dependency/mailu/templates/fetchmail/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: fetchmail
+-          image: {{ .Values.imageRegistry }}/{{ .Values.fetchmail.image.repository }}:{{ default (include "mailu.version" .) .Values.fetchmail.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.fetchmail.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.fetchmail.image.pullPolicy }}
+           {{- if .Values.fetchmail.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.fetchmail.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/front/deployment.yaml dependency/mailu/templates/front/deployment.yaml
+--- original/mailu/templates/front/deployment.yaml
++++ dependency/mailu/templates/front/deployment.yaml
+@@ -70,7 +70,7 @@
+       {{- end }}
+       containers:
+         - name: front
+-          image: {{ .Values.imageRegistry }}/{{ .Values.front.image.repository }}:{{ default (include "mailu.version" .) .Values.front.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.front.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.front.image.pullPolicy }}
+           {{- if .Values.front.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.front.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/front/ingress.yaml dependency/mailu/templates/front/ingress.yaml
+--- original/mailu/templates/front/ingress.yaml
++++ dependency/mailu/templates/front/ingress.yaml
+@@ -1,6 +1,6 @@
+ ---
+ {{/* TODO: add support for Traefik */}}
+-{{- if .Values.ingress.enabled }}
++{{- if and .Values.ingress.enabled .Values.ingress.create }}
+ apiVersion: {{ include "common.capabilities.ingress.apiVersion" . }}
+ kind: Ingress
+ metadata:
+diff -r original/mailu/templates/front/service-external.yaml dependency/mailu/templates/front/service-external.yaml
+--- original/mailu/templates/front/service-external.yaml
++++ dependency/mailu/templates/front/service-external.yaml
+@@ -19,6 +19,9 @@
+ {{- with .Values.front.externalService }}
+   type: {{ .type | default "ClusterIP" }}
+   externalTrafficPolicy: {{ .externalTrafficPolicy | default "Local" }}
++  {{- if and (eq .type "LoadBalancer") (kindIs "bool" .allocateLoadBalancerNodePorts) }}
++  allocateLoadBalancerNodePorts: {{ .allocateLoadBalancerNodePorts }}
++  {{- end }}
+   {{- if .loadBalancerIP }}
+   loadBalancerIP: {{ .loadBalancerIP }}
+   {{- end }}
+diff -r original/mailu/templates/oletools/deployment.yaml dependency/mailu/templates/oletools/deployment.yaml
+--- original/mailu/templates/oletools/deployment.yaml
++++ dependency/mailu/templates/oletools/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: oletools
+-          image: {{ .Values.imageRegistry }}/{{ .Values.oletools.image.repository }}:{{ default (include "mailu.version" .) .Values.oletools.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.oletools.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.oletools.image.pullPolicy }}
+           {{- if .Values.oletools.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.oletools.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/postfix/deployment.yaml dependency/mailu/templates/postfix/deployment.yaml
+--- original/mailu/templates/postfix/deployment.yaml
++++ dependency/mailu/templates/postfix/deployment.yaml
+@@ -65,7 +65,7 @@
+       {{- end }}
+       containers:
+         - name: postfix
+-          image: {{ .Values.imageRegistry }}/{{ .Values.postfix.image.repository }}:{{ default (include "mailu.version" .) .Values.postfix.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.postfix.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.postfix.image.pullPolicy }}
+           {{- if .Values.postfix.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.postfix.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/rspamd/deployment.yaml dependency/mailu/templates/rspamd/deployment.yaml
+--- original/mailu/templates/rspamd/deployment.yaml
++++ dependency/mailu/templates/rspamd/deployment.yaml
+@@ -67,7 +67,7 @@
+       hostname: rspamd # https://github.com/Mailu/helm-charts/issues/95
+       containers:
+         - name: rspamd
+-          image: {{ .Values.imageRegistry }}/{{ .Values.rspamd.image.repository }}:{{ default (include "mailu.version" .) .Values.rspamd.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.rspamd.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.rspamd.image.pullPolicy }}
+           {{- if .Values.rspamd.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.rspamd.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/tika/deployment.yaml dependency/mailu/templates/tika/deployment.yaml
+--- original/mailu/templates/tika/deployment.yaml
++++ dependency/mailu/templates/tika/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: tika
+-          image: {{ .Values.tika.image.registry }}/{{ .Values.tika.image.repository }}:{{ .Values.tika.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.tika.image "registry" .Values.tika.image.registry) }}
+           imagePullPolicy: {{ .Values.tika.image.pullPolicy }}
+           {{- if .Values.tika.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.tika.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/webdav/deployment.yaml dependency/mailu/templates/webdav/deployment.yaml
+--- original/mailu/templates/webdav/deployment.yaml
++++ dependency/mailu/templates/webdav/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: webdav
+-          image: {{ .Values.imageRegistry }}/{{ .Values.webdav.image.repository }}:{{ default (include "mailu.version" .) .Values.webdav.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.webdav.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.webdav.image.pullPolicy }}
+           {{- if .Values.webdav.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.webdav.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/templates/webmail/deployment.yaml dependency/mailu/templates/webmail/deployment.yaml
+--- original/mailu/templates/webmail/deployment.yaml
++++ dependency/mailu/templates/webmail/deployment.yaml
+@@ -66,7 +66,7 @@
+       {{- end }}
+       containers:
+         - name: webmail
+-          image: {{ .Values.imageRegistry }}/{{ .Values.webmail.image.repository }}:{{ default (include "mailu.version" .) .Values.webmail.image.tag }}
++          image: {{ include "mailu.imageRef" (dict "image" .Values.webmail.image "registry" .Values.imageRegistry "defaultTag" (include "mailu.version" .)) }}
+           imagePullPolicy: {{ .Values.webmail.image.pullPolicy }}
+           {{- if .Values.webmail.containerSecurityContext.enabled }}
+           securityContext: {{- omit .Values.webmail.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+diff -r original/mailu/values.yaml dependency/mailu/values.yaml
+--- original/mailu/values.yaml
++++ dependency/mailu/values.yaml
+@@ -510,9 +510,13 @@
+ 
+ ## Set external ingress config
+ ingress:
+-  ## @param ingress.enabled Enable external ingress
++  ## @param ingress.enabled Enable Mailu's Kubernetes ingress mode
+   enabled: true
+ 
++  ## @param ingress.create Create the Ingress resource when ingress mode is enabled
++  ## Leave ingress mode enabled but set create=false when an external controller manages the route.
++  create: true
++
+   ## @param ingress.ingressClassName IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+)
+   ## This is supported in Kubernetes 1.18+ and required if you have more than one IngressClass marked as the default for your cluster .
+   ## ref: https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/
+@@ -661,6 +665,8 @@
+   ## @param front.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param front.image.pullPolicy Pod image pull policy
+   image:
++    # Full image reference; takes precedence over registry, repository and tag.
++    ref: ""
+     repository: mailu/nginx
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -701,6 +707,8 @@
+     ## Example for LoadBalancer:
+     ## type: LoadBalancer
+     loadBalancerIP: ""
++    ## @param front.externalService.allocateLoadBalancerNodePorts Allocate NodePorts for a LoadBalancer (unset keeps the Kubernetes default)
++    allocateLoadBalancerNodePorts: null
+     externalTrafficPolicy: Local
+     annotations: {}
+     ports:
+@@ -916,6 +924,7 @@
+   ## @param admin.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param admin.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/admin
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -1155,6 +1164,7 @@
+   ## @param postfix.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param postfix.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/postfix
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -1363,6 +1373,7 @@
+   ## @param dovecot.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param dovecot.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/dovecot
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -1593,6 +1604,7 @@
+   ## @param rspamd.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param rspamd.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/rspamd
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -1795,6 +1807,7 @@
+   ## @param clamav.image.pullPolicy Pod image pull policy
+   ## @param clamav.image.registry Pod image registry (specific for clamav as it is not part of the mailu organization)
+   image:
++    ref: ""
+     repository: clamav/clamav-debian
+     tag: 1.2.0-6
+     pullPolicy: IfNotPresent
+@@ -1904,6 +1917,13 @@
+     successThreshold: 1
+     timeoutSeconds: 5
+ 
++  ## @param clamav.customStartupProbe Override the default startup probe with a Kubernetes Probe
++  ## @param clamav.customLivenessProbe Override the default liveness probe with a Kubernetes Probe
++  ## @param clamav.customReadinessProbe Override the default readiness probe with a Kubernetes Probe
++  customStartupProbe: {}
++  customLivenessProbe: {}
++  customReadinessProbe: {}
++
+   ## @param clamav.podLabels Add extra labels to pod
+   ## ref: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+   podLabels: {}
+@@ -2042,6 +2062,7 @@
+   ## @param webmail.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param webmail.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/webmail
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -2242,6 +2263,7 @@
+   ## @param webdav.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param webdav.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/radicale
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -2445,6 +2467,7 @@
+   ## @param fetchmail.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param fetchmail.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/fetchmail
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -2645,6 +2668,7 @@
+   ## @param oletools.image.tag Pod image tag (defaults to mailuVersion if set, otherwise Chart.AppVersion)
+   ## @param oletools.image.pullPolicy Pod image pull policy
+   image:
++    ref: ""
+     repository: mailu/oletools
+     tag: ""
+     pullPolicy: IfNotPresent
+@@ -2838,6 +2862,7 @@
+   ## @param tika.image.pullPolicy Pod image pull policy
+   ## @param tika.image.registry Pod image registry (specific for tika as it is not part of the mailu organization)
+   image:
++    ref: ""
+     repository: apache/tika
+     tag: 2.9.2.1-full
+     pullPolicy: IfNotPresent

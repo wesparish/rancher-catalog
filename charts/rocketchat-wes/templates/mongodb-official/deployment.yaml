@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
         - name: mongodb-official
-          image: "{{ .Values.mongodbOfficial.image.repository }}:{{ .Values.mongodbOfficial.image.tag }}"
+          image: {{ include "rocketchat-wes.image" .Values.mongodbOfficial.image | quote }}
           imagePullPolicy: {{ .Values.mongodbOfficial.image.pullPolicy }}
           args:
             - "--replSet=rs0"
@@ -64,8 +64,10 @@ spec:
           volumeMounts:
             - name: mongodb-official-data
               mountPath: /data/db
+      {{- with .Values.nodeSelector }}
       nodeSelector:
-        ceph-client: "true"
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       volumes:
         - name: mongodb-official-data
           persistentVolumeClaim:

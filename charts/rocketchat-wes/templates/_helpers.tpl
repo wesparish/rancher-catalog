@@ -51,3 +51,12 @@ Selector labels
 app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/* A digest takes precedence over the image tag. */}}
+{{- define "rocketchat-wes.image" -}}
+{{- if .digest -}}
+{{- printf "%s@%s" .repository .digest -}}
+{{- else -}}
+{{- printf "%s:%v" .repository .tag -}}
+{{- end -}}
+{{- end -}}

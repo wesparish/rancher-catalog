@@ -9,19 +9,27 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- with .Values.deploymentStrategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
+      {{- with .Values.rocketchat.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         app.kubernetes.io/name: {{ include "rocketchat-wes.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       containers:
         - name: {{ .Chart.Name }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: {{ include "rocketchat-wes.image" .Values.image | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
           - name: DEPLOY_PLATFORM
@@ -34,10 +42,14 @@ spec:
             value: mongodb://{{ .Release.Name }}-mongodb-official:27017/rocketchat?replicaSet=rs0&directConnection=true
           - name: MONGO_OPLOG_URL
             value: mongodb://{{ .Release.Name }}-mongodb-official:27017/local?replicaSet=rs0&directConnection=true
+          {{- with .Values.rocketchat.config.ROOT_URL }}
           - name: ROOT_URL
-            value: {{ .Values.rocketchat.config.ROOT_URL }}
+            value: {{ . | quote }}
+          {{- end }}
+          {{- if .Values.rocketchat.config.SMTP_Host }}
           - name: MAIL_URL
-            value: smtp://{{ .Values.rocketchat.config.SMTP_Host }}:{{ .Values.rocketchat.config.SMTP_Port }}
+            value: {{ printf "smtp://%s:%v" .Values.rocketchat.config.SMTP_Host .Values.rocketchat.config.SMTP_Port | quote }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000
@@ -59,33 +71,6 @@ spec:
             mountPath: /app/uploads
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-#      initContainers:
-#        - name: {{ .Chart.Name }}-configure-mongodb
-#          image:  {{ .Values.mongodb.image.repository }}:{{ .Values.mongodb.image.tag }}
-#          imagePullPolicy: {{ .Values.image.pullPolicy }}
-#          env:
-#          - name: DEPLOY_PLATFORM
-#            value: helm-chart
-#          - name: INSTANCE_IP
-#            valueFrom:
-#              fieldRef:
-#                fieldPath: status.podIP
-#          - name: MONGO_URL
-#            value: mongodb://{{ include "rocketchat-wes.fullname" . }}-mongodb:27017/rocketchat
-#          - name: MONGO_OPLOG_URL
-#            value: mongodb://{{ include "rocketchat-wes.fullname" . }}-mongodb:27017/local
-#          - name: ROOT_URL
-#            value: {{ .Values.rocketchat.config.ROOT_URL }}
-#          - name: MAIL_URL
-#            value: smtp://{{ .Values.rocketchat.config.SMTP_Host }}:{{ .Values.rocketchat.config.SMTP_Port }}
-#          volumeMounts:
-#          - name: data
-#            mountPath: /data
-#          command:
-#            - mongo
-#            - mongodb://{{ include "rocketchat-wes.fullname" . }}-mongodb:27017/rocketchat
-#            - --eval
-#            - "rs.initiate({ _id: 'rs0', members: [ { _id: 0, host: 'localhost:27017' } ]})"
 
       {{- with .Values.nodeSelector }}
       nodeSelector:

@@ -2,14 +2,12 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
-# Mongodb values (Bitnami subchart -> bitnamilegacy) - scaled to 0, replaced by mongodbOfficial
+# Optional legacy Bitnami MongoDB; Rocket.Chat connects to mongodbOfficial.
 mongodb:
   image:
     registry: docker.io
     repository: bitnamilegacy/mongodb
   replicaCount: 0
-  nodeSelector:
-    ceph-client: "true"
   persistence:
     enabled: true
     existingClaim: mongodb-data
@@ -20,7 +18,7 @@ mongodb:
     - "--replSet=rs0"
   architecture: standalone
 
-# MongoDB 8.0 (official image, fresh install - restore from backup)
+# MongoDB 8.0 (official image; the existing claim must already contain the replica set).
 mongodbOfficial:
   replicaCount: 1
   image:
@@ -32,32 +30,26 @@ mongodbOfficial:
 
 rocketchat:
   config:
-    SMTP_Host: 172.16.1.13
+    SMTP_Host: ""
     SMTP_Port: 25
-    From_Email: rocketchat@elastiscale.net
-    ROOT_URL: https://chat.elastiscale.net
+    ROOT_URL: ""
+  podAnnotations: {}
   persistence:
     existingClaim: rocketchat-data
 
-# Values for rocketchat chart
+backup:
+  image:
+    repository: mongo
+    tag: "8.0"
+    pullPolicy: IfNotPresent
+  existingClaim: rocketchat-backup
+  clusterDomain: cluster.local
+
 replicaCount: 1
+deploymentStrategy: {}
 
 image:
   repository: rocketchat/rocket.chat
-  # tag: 6.3.9
-  # tag: 6.4.8
-  #tag: 6.5.3
-  #tag: 6.5.8
-  #tag: 6.7.5
-  #tag: 6.8.2
-  #tag: 6.9.2
-  # tag: 6.10.9
-  # tag: 7.0.3
-  # tag: 7.1.0
-  # tag: 7.2.1
-  # tag: 7.8.1
-  # tag: 8.6.0
-  # tag: 8.8.1
   tag: 9.0.0
   pullPolicy: IfNotPresent
   gotify:
@@ -75,38 +67,18 @@ service:
   port: 3000
 
 ingressGotify:
-  enabled: true
-  className: "nginx-wes"
-  annotations:
-    kubernetes.io/tls-acme: "true"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "86400"
-    nginx.ingress.kubernetes.io/proxy-body-size: "0"
-  hosts:
-    - host: push.elastiscale.net
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls:
-    - secretName: push-elastiscale.net
-      hosts:
-        - push.elastiscale.net
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
 
 ingress:
-  enabled: true
-  className: "nginx-wes"
-  annotations:
-    kubernetes.io/tls-acme: "true"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "86400"
-    nginx.ingress.kubernetes.io/proxy-body-size: "0"
-  hosts:
-    - host: chat.elastiscale.net
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls:
-    - secretName: chat-elastiscale.net
-      hosts:
-        - chat.elastiscale.net
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
@@ -120,8 +92,7 @@ resources: {}
   #  cpu: 100m
   #  memory: 128Mi
 
-nodeSelector:
-  ceph-client: "true"
+nodeSelector: {}
 
 tolerations: []
 
