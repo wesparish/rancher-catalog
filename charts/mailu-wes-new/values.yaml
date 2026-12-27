@@ -63,33 +63,15 @@ mailu:
         protocol imap {
           mail_max_userip_connections = 100
         }
-    nodeSelector:
-      ceph-client: "true"
-
-  admin:
-    nodeSelector:
-      ceph-client: "true"
 
   postfix:
-    nodeSelector:
-      ceph-client: "true"
     overrides:
       postfix.cf: |
         smtp_sasl_security_options = noanonymous
 
-  rspamd:
-    nodeSelector:
-      ceph-client: "true"
-
   clamav:
-    nodeSelector:
-      ceph-client: "true"
     persistence:
       existingClaim: mailu-new
-
-  webmail:
-    nodeSelector:
-      ceph-client: "true"
 
   redis:
     image:
@@ -99,8 +81,6 @@ mailu:
       persistence:
         existingClaim: mailu-new
         subPath: redis-master
-      nodeSelector:
-        ceph-client: "true"
 
 global:
   database:
