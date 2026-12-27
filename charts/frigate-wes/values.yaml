@@ -20,8 +20,7 @@ ingress:
         enabled: false
 
 frigate:
-  nodeSelector:
-    ceph-client: "true"
+  nodeSelector: {}
 
   image:
     repository: ghcr.io/blakeblackshear/frigate
@@ -173,29 +172,13 @@ frigate:
         # Required: Default retention days (default: shown below)
         default: 10
   service:
-    # -- Type of Service to use
-    type: LoadBalancer
-    # -- Port the Service should communicate on
-    #port: 5000
-    ## Specify the nodePort value for the LoadBalancer and NodePort service types.
-    ## ref: https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport
-    ##
-    # nodePort:
-    ## Provide any additional annotations which may be required. This can be used to
-    ## set the LoadBalancer service type to internal only.
-    ## ref: https://kubernetes.io/docs/concepts/services-networking/service/#internal-load-balancer
-    ##
-    annotations: #{}
-      metallb.universe.tf/address-pool: default
-      metallb.universe.tf/allow-shared-ip: default
-    #labels: {}
-
-    # -- Set specific IP address for LoadBalancer. `service.type` must be set to `LoadBalancer`
-    loadBalancerIP: 172.16.1.235
-
+    # Port 5000 has no authentication; keep this Service internal by default.
+    type: ClusterIP
+    annotations: {}
+    # A LoadBalancer or NodePort requires an explicit exposure decision.
+    # loadBalancerIP: ""
     # loadBalancerSourceRanges: []
-    ## Set the externalTrafficPolicy in the Service to either Cluster or Local
-    externalTrafficPolicy: Local
+    # externalTrafficPolicy: Local
 
   persistence:
     media:
