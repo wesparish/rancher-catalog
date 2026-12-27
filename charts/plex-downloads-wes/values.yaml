@@ -4,6 +4,7 @@ image:
   # nginx-unprivileged listens on 8080 and runs as uid 101, so we don't need root
   repository: nginxinc/nginx-unprivileged
   tag: "1.27-alpine"
+  digest: ""
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -16,6 +17,9 @@ serviceAccount:
   annotations: {}
   name: ""
 
+# Override token mounting on the pod without changing the ServiceAccount.
+# Null inherits the ServiceAccount default; false disables the pod mount.
+automountServiceAccountToken: null
 podAnnotations: {}
 podLabels: {}
 
