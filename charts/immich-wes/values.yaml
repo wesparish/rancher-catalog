@@ -28,6 +28,7 @@ immich:
               DB_HOSTNAME: immich-database
               DB_DATABASE_NAME: immich
               DB_USERNAME: immich
+              IMMICH_MEDIA_LOCATION: /data
               DB_PASSWORD:
                 valueFrom:
                   secretKeyRef:
