@@ -21,6 +21,10 @@ service:
   type: NodePort
   port: 80
 
+vipService:
+  annotations: {}
+  # Set to an empty string when selecting the address with a provider annotation.
+  loadBalancerIP: "172.16.1.222"
 
 dnsConfig:
   nameservers:

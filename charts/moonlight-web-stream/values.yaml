@@ -10,6 +10,8 @@ webrtcNat1To1Host: "172.16.1.228"
 # LoadBalancer: reserved IP and MetalLB sharing key. Override per environment (e.g. --set).
 loadBalancerIP: "172.16.1.228"
 metallbAllowSharedIP: "moonlight-web-stream"
+# Optional replacement for the legacy sharing annotation on both services.
+serviceAnnotations: {}
 
 # TCP port (HTTP/WebSocket)
 tcpPort: 8080

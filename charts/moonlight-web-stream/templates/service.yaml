@@ -7,10 +7,16 @@ metadata:
   labels:
     {{- include "moonlight-web-stream.labels" . | nindent 4 }}
   annotations:
+    {{- with .Values.serviceAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     metallb.universe.tf/allow-shared-ip: {{ .Values.metallbAllowSharedIP | quote }}
+    {{- end }}
 spec:
   type: LoadBalancer
-  loadBalancerIP: {{ .Values.loadBalancerIP | quote }}
+  {{- with .Values.loadBalancerIP }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}
   selector:
     {{- include "moonlight-web-stream.selectorLabels" . | nindent 4 }}
   ports:
@@ -27,10 +33,16 @@ metadata:
   labels:
     {{- include "moonlight-web-stream.labels" . | nindent 4 }}
   annotations:
+    {{- with .Values.serviceAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     metallb.universe.tf/allow-shared-ip: {{ .Values.metallbAllowSharedIP | quote }}
+    {{- end }}
 spec:
   type: LoadBalancer
-  loadBalancerIP: {{ .Values.loadBalancerIP | quote }}
+  {{- with .Values.loadBalancerIP }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}
   selector:
     {{- include "moonlight-web-stream.selectorLabels" . | nindent 4 }}
   ports:

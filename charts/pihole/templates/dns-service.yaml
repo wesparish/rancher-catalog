@@ -3,7 +3,11 @@ kind: Service
 metadata:
   name: {{ include "pihole.fullname" . }}-dns-service
   annotations:
+    {{- with .Values.vipService.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     metallb.universe.tf/address-pool: default
+    {{- end }}
 spec:
   ports:
   - name: dns-udp
@@ -16,4 +20,6 @@ spec:
   type: LoadBalancer
   # Forced sourceIP to be kept
   externalTrafficPolicy: Local
-  loadBalancerIP: 172.16.1.222
+  {{- with .Values.vipService.loadBalancerIP }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}

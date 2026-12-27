@@ -41,6 +41,11 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
+vipService:
+  annotations: {}
+  # Set to an empty string when selecting the address with a provider annotation.
+  loadBalancerIP: "172.16.1.230"
+
 serviceAccount:
   # Specifies whether a service account should be created
   create: true

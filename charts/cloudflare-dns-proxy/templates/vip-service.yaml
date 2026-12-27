@@ -5,7 +5,11 @@ metadata:
   labels:
     {{- include "cloudflare-dns-proxy.labels" . | nindent 4 }}
   annotations:
+    {{- with .Values.vipService.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     metallb.universe.tf/address-pool: default
+    {{- end }}
 spec:
   ports:
     - port: {{ .Values.service.port.dns }}
@@ -17,4 +21,6 @@ spec:
   type: LoadBalancer
   # Forced sourceIP to be kept
   externalTrafficPolicy: Local
-  loadBalancerIP: 172.16.1.230
+  {{- with .Values.vipService.loadBalancerIP }}
+  loadBalancerIP: {{ . | quote }}
+  {{- end }}
