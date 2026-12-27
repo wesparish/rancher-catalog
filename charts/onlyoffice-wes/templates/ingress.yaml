@@ -1,9 +1,13 @@
 {{- if .Values.ingress.enabled -}}
 {{- $fullName := include "onlyoffice-wes.fullname" . -}}
 {{- $svcPort := .Values.service.port -}}
+{{- $annotations := deepCopy (default dict .Values.ingress.annotations) -}}
+{{- if and .Values.onlyOffice.existingAuthSecret (hasKey $annotations "nginx.ingress.kubernetes.io/auth-secret") }}
+  {{- $_ := set $annotations "nginx.ingress.kubernetes.io/auth-secret" .Values.onlyOffice.existingAuthSecret }}
+{{- end }}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
-  {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
-  {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
+  {{- if not (hasKey $annotations "kubernetes.io/ingress.class") }}
+  {{- $_ := set $annotations "kubernetes.io/ingress.class" .Values.ingress.className }}
   {{- end }}
 {{- end }}
 {{- if semverCompare ">=1.19-0" .Capabilities.KubeVersion.GitVersion -}}
@@ -18,7 +22,7 @@ metadata:
   name: {{ $fullName }}
   labels:
     {{- include "onlyoffice-wes.labels" . | nindent 4 }}
-  {{- with .Values.ingress.annotations }}
+  {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}

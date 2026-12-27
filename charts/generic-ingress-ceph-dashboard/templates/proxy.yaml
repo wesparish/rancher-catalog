@@ -44,11 +44,7 @@ spec:
               port: http
             periodSeconds: 2
           resources:
-            requests:
-              cpu: 20m
-              memory: 24Mi
-            limits:
-              memory: 64Mi
+            {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: config
               mountPath: /etc/haproxy

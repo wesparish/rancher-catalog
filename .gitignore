@@ -2,3 +2,11 @@
 charts/tasks-md-wes/Tasks.md
 .backups/
 /local.yaml
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*.kubeconfig
+kubeconfig

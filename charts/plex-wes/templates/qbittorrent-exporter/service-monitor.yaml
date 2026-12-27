@@ -6,17 +6,21 @@ metadata:
   namespace: {{ .Values.qbittorrentExporter.serviceMonitor.namespace | default .Release.Namespace }}
   labels:
     {{- include "plex-wes.labels" . | nindent 4 }}
+    {{- with .Values.qbittorrentExporter.serviceMonitor.additionalLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 spec:
   namespaceSelector:
     matchNames:
-    - {{ .Values.qbittorrentExporter.serviceMonitor.namespace | default .Release.Namespace }}
+    - {{ .Release.Namespace }}
   selector:
     matchLabels:
       {{- include "plex-wes.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/extraService: qbittorrent-exporter
   endpoints:
   - honorLabels: {{ .Values.qbittorrentExporter.serviceMonitor.honorLabels | default true }}
     path: {{ .Values.qbittorrentExporter.serviceMonitor.path | default "/metrics" }}
-    targetPort: {{ .Values.qbittorrentExporter.serviceMonitor.targetPort | default 9859 }}
+    port: http
     {{- if .Values.qbittorrentExporter.serviceMonitor.interval }}
     interval: {{ .Values.qbittorrentExporter.serviceMonitor.interval }}
     {{- end }}

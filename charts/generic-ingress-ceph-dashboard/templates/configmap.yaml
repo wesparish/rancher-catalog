@@ -4,6 +4,10 @@ metadata:
   name: ceph-dashboard-proxy
 data:
   haproxy.cfg: |
+    {{- with .Values.proxyThreads }}
+    global
+      nbthread {{ . }}
+    {{- end }}
     defaults
       mode http
       timeout connect 2s

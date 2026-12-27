@@ -1,6 +1,5 @@
-# Static PV/PVC manifests, applied before every other Application (sync-wave "-1") so PVCs exist
-# and are bound before any chart tries to mount one via existingClaim. Plain directory source --
-# these are raw manifests, not a Helm chart.
+# Legacy reference for the static PV/PVC directory. Do not apply or sync this bulk Application
+# as a bootstrap step. Review individual bindings and use the private storage profile instead.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -11,11 +10,15 @@ metadata:
 spec:
   project: homelab
   source:
-    repoURL: git@github.com:wesparish/rancher-catalog.git
+    repoURL: https://github.com/wesparish/rancher-catalog.git
     targetRevision: master
     path: charts/storage
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:
+    automated:
+      enabled: false
+      prune: false
+      selfHeal: false
     syncOptions:
       - CreateNamespace=true

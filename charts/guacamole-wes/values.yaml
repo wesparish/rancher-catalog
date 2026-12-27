@@ -2,11 +2,12 @@ global:
   postgresql:
     auth:
       username: guacamole
-      password: ""
-      postgresPassword: ""
       database: guacamole
 
 postgresql:
+  auth:
+    # Provision password and postgres-password in this Secret before deploying.
+    existingSecret: guacamole-postgresql
   image:
     registry: docker.io
     repository: bitnamilegacy/postgresql
@@ -26,6 +27,8 @@ postgresql:
 
 
 guacamole:
+  # Provide the application connection settings in the externally managed guacamole Secret.
+  existingSecret: true
   dbcreation:
     image:
       repository: bitnamilegacy/postgresql
@@ -63,4 +66,3 @@ guacamole:
     port: "5432"
     database: "guacamole"
     user: "guacamole"
-    password: ""

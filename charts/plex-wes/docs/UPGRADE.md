@@ -19,7 +19,7 @@ _Last updated: 2026-03-24_
 | jellyfin | `ghcr.io/jellyfin/jellyfin` | **`10.10.5`** | 10.10.5 | 10.11.6 | **Pinned — needs update** |
 | watchstate | `ghcr.io/arabcoders/watchstate` | `latest` | v1.0.8 | v1.0.8 | Rolling tag — OK |
 | maintainerr | `ghcr.io/jorenn92/maintainerr` | `latest` | v3.1.0 | v3.1.0 | Rolling tag — OK |
-| qbittorrent-exporter | `caseyscarborough/qbittorrent-exporter` | `latest` | v1.3.5 | v1.3.5 | Rolling tag — OK |
+| qbittorrent-exporter | `ghcr.io/nerajchand/qbittorrent-exporter` | `0.0.1` (digest-pinned) | v0.0.1 | v0.0.1 | Supports the qBittorrent 5.2+ login response. |
 
 ---
 

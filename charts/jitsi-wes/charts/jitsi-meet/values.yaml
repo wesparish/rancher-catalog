@@ -171,6 +171,8 @@ jicofo:
       _logging_properties: ""
 
   xmpp:
+    # Use the existing <prosody-fullname>-jicofo Secret shared with Prosody.
+    useExistingSecret: false
     password:
     componentSecret:
 
@@ -205,6 +207,8 @@ jvb:
     repository: jitsi/jvb
 
   xmpp:
+    # Use the existing <prosody-fullname>-jvb Secret shared with Prosody.
+    useExistingSecret: false
     user: jvb
     password:
 

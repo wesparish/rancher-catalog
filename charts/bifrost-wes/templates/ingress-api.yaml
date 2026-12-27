@@ -1,0 +1,34 @@
+{{- if .Values.ingress.enabled }}
+{{- if and .Values.ingress.auth.enabled .Values.ingress.auth.bypassPaths }}
+{{- $url := urlParse .Values.publicURL }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-api" .Release.Name }}
+  labels:
+    {{- include "bifrost-wes.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ $url.hostname | quote }}
+      secretName: {{ printf "%s-tls" .Release.Name }}
+  rules:
+    - host: {{ $url.hostname | quote }}
+      http:
+        paths:
+          {{- range .Values.ingress.auth.bypassPaths }}
+          - path: {{ . | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}
+                port:
+                  name: http
+          {{- end }}
+{{- end }}
+{{- end }}

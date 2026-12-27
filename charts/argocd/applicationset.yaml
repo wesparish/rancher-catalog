@@ -1,48 +1,41 @@
-# One Application per release, generated from the inline list below. No separate data file --
-# this list is the single source of truth for what's deployed, its namespace, and its sync-wave
-# layer (0=infra, 1=networking, 2=observability, 3=applications). A charts/helmfile/ directory
-# previously held a parallel releases: list, but it never deployed anything and was deleted on
-# 2026-11-14 (recoverable from git history) -- this file is now the only release inventory.
-#
-# syncPolicy is deliberately NOT automated -- every Application starts out manual-sync-only.
-# Flip individual apps to automated (add `syncPolicy.automated: {prune: true, selfHeal: true}`
-# via an override, or edit the template once confidence is established) one at a time, not as a
-# blanket change.
+# Public catalog inventory, not a deployable site profile. Copy the needed entries into the
+# private deployment profile and configure their storage, routing, and Secret references there.
+# Waves group applications; they do not authorize or sequence independent sync operations.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: homelab
   namespace: argocd
 spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
   generators:
     - list:
         elements:
-          # --- Layer 0: Infrastructure ---
-          - {name: cert-manager, namespace: cert-manager, path: charts/cert-manager-wes, wave: "0"}
-          - {name: ceph-csi, namespace: ceph-csi, path: charts/ceph-csi-wes, wave: "0"}
+          # Infrastructure
+          - {name: cert-manager, namespace: cert-manager, repo: https://charts.jetstack.io, chart: cert-manager, revision: v1.19.4, wave: "0"}
           - {name: descheduler, namespace: descheduler, path: charts/k8s-descheduler-wes, wave: "0"}
-          - {name: gpu-operator, namespace: nvidia-gpu-operator, path: charts/nvidia-gpu-operator-wes, wave: "0"}
-          - {name: mariadb-operator, namespace: mariadb-operator, path: charts/mariadb-operator-wes, wave: "0"}
+          - {name: gpu-operator, namespace: nvidia-gpu-operator, repo: https://helm.ngc.nvidia.com/nvidia, chart: gpu-operator, revision: v26.7.3, wave: "0", serverSideApply: true}
+          - {name: mariadb-operator, namespace: mariadb-operator, repo: https://helm.mariadb.com/mariadb-operator, chart: mariadb-operator, revision: "25.10.4", wave: "0"}
           - {name: metallb, namespace: metallb, path: charts/metallb-wes, wave: "0"}
 
-          # --- Layer 1: Networking ---
-          - {name: nginx-ingress-wes, namespace: nginx-ingress-wes, path: charts/nginx-ingress-wes, wave: "1"}
+          # Networking
           - {name: cloudflare-dns-proxy, namespace: pihole, path: charts/cloudflare-dns-proxy, wave: "1"}
           - {name: generic-ingress-ceph-dashboard, namespace: ceph-dashboard-generic-ingress, path: charts/generic-ingress-ceph-dashboard, wave: "1"}
-          - {name: generic-ingress-rancherserver, namespace: generic-ingress-rancherserver, path: charts/generic-ingress-rancherserver, wave: "1"}
           - {name: opensprinkler, namespace: opensprinkler, path: charts/generic-ingress-opensprinkler, wave: "1"}
 
-          # --- Layer 2: Observability ---
-          - {name: kube-prometheus-stack, namespace: kube-prometheus-stack, path: charts/kube-prometheus-stack-wes, wave: "2"}
-          - {name: kuberhealthy, namespace: kuberhealthy, path: charts/kuberhealthy-wes, wave: "2"}
+          # Observability
+          - {name: kube-prometheus-stack, namespace: kube-prometheus-stack, repo: https://prometheus-community.github.io/helm-charts, chart: kube-prometheus-stack, revision: "72.3.0", wave: "2", serverSideApply: true}
+          - {name: kuberhealthy, namespace: kuberhealthy, path: charts/kuberhealthy-wes, wave: "2", serverSideDiff: true}
           - {name: tesla-wall-connector, namespace: tesla-wall-connector, path: charts/tesla-wall-connector-exporter-wes, wave: "2"}
           - {name: smartctl-exporter, namespace: smartctl-exporter, path: charts/smartctl-exporter-wes, wave: "2"}
 
-          # --- Layer 3: Applications ---
-          - {name: ark, namespace: ark, path: charts/ark-wes, wave: "3"}
-          - {name: ark-ascended, namespace: ark-ascended, path: charts/ark-ascended-wes, wave: "3"}
+          # Applications
           - {name: authentik, namespace: authentik, path: charts/authentik-wes, wave: "3"}
+          - {name: bifroest, namespace: bifroest, path: charts/bifroest-wes, wave: "3"}
+          - {name: bifrost, namespace: bifrost, path: charts/bifrost-wes, wave: "3"}
           - {name: borg-wes, namespace: borg, path: charts/borg-wes, wave: "3"}
+          - {name: docker-fs-search, namespace: docker-fs-search, repo: https://github.com/wesparish/docker-fs-search.git, path: charts/docker-fs-search, revision: 998282231cb05441083d73d7dd3220b7f6fb7f83, wave: "3"}
           - {name: frigate, namespace: frigate, path: charts/frigate-wes, wave: "3"}
           - {name: gitea, namespace: gitea, path: charts/gitea-wes, wave: "3"}
           - {name: guacamole, namespace: guacamole, path: charts/guacamole-wes, wave: "3"}
@@ -52,6 +45,7 @@ spec:
           - {name: mailu-new, namespace: mailu-new, path: charts/mailu-wes-new, wave: "3"}
           - {name: moonlight-web-stream, namespace: moonlight-web-stream, path: charts/moonlight-web-stream, wave: "3"}
           - {name: mosquitto, namespace: mosquitto, path: charts/mosquitto-wes, wave: "3"}
+          - {name: nineartifacts, namespace: 9artifacts, path: charts/nineartifacts-wes, wave: "3"}
           - {name: node-red, namespace: node-red, path: charts/node-red-wes, wave: "3"}
           - {name: oauth2-proxy, namespace: oauth2-proxy, path: charts/oauth2-proxy-wes, wave: "3"}
           - {name: omada, namespace: omada, path: charts/tplink-omada-wes, wave: "3"}
@@ -62,34 +56,62 @@ spec:
           - {name: plex, namespace: plex, path: charts/plex-wes, wave: "3"}
           - {name: plex-downloads, namespace: plex, path: charts/plex-downloads-wes, wave: "3"}
           - {name: llm-coding, namespace: llm, path: charts/llama-cpp, wave: "3"}
+          - {name: quarm-charm-calculator, namespace: quarm-charm-calculator, repo: https://github.com/wesparish/quarm-charm-calculator.git, path: helm/quarm-charm-calculator, revision: 40474f778c9d2ad93dc486434ec206847384486f, wave: "3"}
           - {name: rocketchat, namespace: rocketchat, path: charts/rocketchat-wes, wave: "3"}
-          - {name: satisfactory, namespace: satisfactory, path: charts/satisfactory-server-wes, wave: "3"}
-          - {name: tandoor, namespace: tandoor, path: charts/tandoor-wes, wave: "3"}
           - {name: tasks-md, namespace: tasks-md, path: charts/tasks-md-wes, wave: "3"}
+          - {name: ubuntu-autoinstall, namespace: ubuntu-autoinstall, path: charts/ubuntu-autoinstall, wave: "3"}
           - {name: vaultwarden-wes, namespace: vaultwarden, path: charts/vaultwarden-wes, wave: "3"}
           - {name: virt-manager, namespace: virt-manager, path: charts/virt-manager-wes, wave: "3"}
-          - {name: vllm, namespace: vllm, path: charts/vllm, wave: "3"}
           - {name: zigbee2mqtt, namespace: zigbee2mqtt, path: charts/zigbee2mqtt-wes, wave: "3"}
   template:
     metadata:
-      name: '{{name}}'
+      name: '{{ .name }}'
       labels:
-        # Plain label duplicating the sync-wave value below, so `argocd app sync -l wave=N` can
-        # select a whole wave for the fresh-cluster bootstrap flow -- argocd.argoproj.io/sync-wave
-        # itself has to be an annotation (that's what ArgoCD reads), and the CLI's -l/--selector
-        # only matches labels, not annotations.
-        wave: '{{wave}}'
+        wave: '{{ .wave }}'
       annotations:
-        argocd.argoproj.io/sync-wave: '{{wave}}'
+        argocd.argoproj.io/sync-wave: '{{ .wave }}'
     spec:
       project: homelab
       source:
-        repoURL: git@github.com:wesparish/rancher-catalog.git
-        targetRevision: master
-        path: '{{path}}'
+        repoURL: '{{ dig "repo" "https://github.com/wesparish/rancher-catalog.git" . }}'
+        targetRevision: '{{ dig "revision" "master" . }}'
+        path: '{{ dig "path" "" . }}'
       destination:
         server: https://kubernetes.default.svc
-        namespace: '{{namespace}}'
+        namespace: '{{ .namespace }}'
+      syncPolicy:
+        automated:
+          enabled: false
+          prune: false
+          selfHeal: false
+  templatePatch: |
+    {{- if dig "serverSideDiff" false . }}
+    metadata:
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=true
+    {{- end }}
+    spec:
+      {{- if or (hasKey . "chart") (hasKey . "helmValues") (hasKey . "helmValuesYaml") (dig "helmSkipCrds" false .) }}
+      source:
+        {{- if hasKey . "chart" }}
+        chart: {{ .chart | quote }}
+        {{- end }}
+        {{- if or (hasKey . "helmValues") (hasKey . "helmValuesYaml") (dig "helmSkipCrds" false .) }}
+        helm:
+          {{- if dig "helmSkipCrds" false . }}
+          skipCrds: true
+          {{- end }}
+          {{- if hasKey . "helmValues" }}
+          valuesObject: {{ .helmValues | toJson }}
+          {{- end }}
+          {{- if hasKey . "helmValuesYaml" }}
+          values: {{ .helmValuesYaml | quote }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
       syncPolicy:
         syncOptions:
           - CreateNamespace=true
+          {{- if dig "serverSideApply" false . }}
+          - ServerSideApply=true
+          {{- end }}

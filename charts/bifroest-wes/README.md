@@ -162,6 +162,7 @@ authorization rejected after login.
 | `oidc.issuer` | `.../application/o/bifroest/` | Authentik provider issuer |
 | `oidc.allowedGroup` | `ssh` | Group required in ID token; `""` disables |
 | `oidc.credentialSource` | `existingSecret` | `existingSecret` (lookup) or `inline` |
+| `configuration.existingSecret` | `""` | Mount an existing Secret containing `configuration.yaml` instead of using Helm's OIDC lookup and configuration render. Restart Bifröst after updating external configuration. |
 | `targets` | w-dock5, wes-desktop-ubuntu | One flow per target |
 | `gateway.existingSecret` | `bifroest-gateway` | `id_target` + `target_known_hosts` |
 | `persistence.*` | 5Gi CephFS static PV | See step 3 |

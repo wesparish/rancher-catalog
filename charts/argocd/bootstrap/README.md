@@ -1,131 +1,54 @@
-# Bootstrapping ArgoCD
+# Bootstrapping Argo CD
 
-ArgoCD isn't installed yet. Two different starting points, two different procedures — the current
-cluster already has everything running and just needs ArgoCD to *adopt* it; a fresh cluster has
-nothing, and needs everything actually created in the right order.
+Use the **separate, reviewed private deployment profile** for cluster-specific Argo CD objects,
+repository registrations, network settings, and storage bindings. The public ApplicationSet is
+an inventory and template, not a bootstrap manifest to apply as-is. Use an explicit kubeconfig
+context for every cluster command and verify the target API before any write.
 
-Both start the same way:
+## Install and verify the prerequisites
 
-```bash
-kubectl create namespace argocd
-helm repo add argo-helm https://argoproj.github.io/argo-helm
-helm install argocd argo-helm/argo-cd -n argocd
-
-kubectl apply -f argocd/project.yaml
-```
-
-## Transitioning the current (already-running) cluster
-
-Every release in `argocd/applicationset.yaml` was individually verified against live in
-`docs/2026-07-15-argocd-dry-run-checklist.md` — rendered, diffed, and either confirmed clean or
-brought into a known/accepted state. That verification is what makes this an *adoption*, not a
-redeploy: ArgoCD doesn't use `helm install`/`helm upgrade` under the hood, it renders each chart
-and applies the resulting manifests directly (same as Kustomize or plain YAML) — so if the
-rendered manifest already matches what's running, nothing gets deleted or recreated. Kubernetes
-doesn't care which tool last touched a resource.
-
-1. Apply `storage-app.yaml`:
+1. Check the target cluster and install the reviewed, pinned Argo CD release using the private
+   deployment profile. Keep the Argo CD API private. Set up read-only repository access directly
+   in Argo CD; do not put credentials in the public checkout.
+2. Confirm the installed Application CRD recognizes `spec.syncPolicy.automated.enabled`:
 
    ```bash
-   kubectl apply -f argocd/storage-app.yaml
+   kubectl --context "$TARGET_CONTEXT" explain applications.spec.syncPolicy.automated.enabled
    ```
 
-   Every PV/PVC in `charts/storage/` already exists and is `Bound` live, so this should sync as a
-   pure no-op — confirm via `argocd app diff storage` before syncing (should be empty), then sync
-   and confirm nothing's status changed (`kubectl get pv,pvc -A` — still `Bound`, same names).
+   Do not install an ApplicationSet with an `automated` block on a CRD that would drop the
+   `enabled: false` field. Verify autosync, pruning, and self-healing are disabled on generated
+   Applications before permitting workload changes.
+3. Install or recover the reviewed Sealed Secrets controller before any sealed Secret consumer.
+   Verify that the controller has the required sealing keys and can reconcile a synthetic
+   SealedSecret. Register the private secrets source separately and check that the expected
+   generated Secrets exist without printing data. Do not enable pruning during recovery.
+4. Apply the reviewed project and ApplicationSet from the private profile only after confirming
+   they target the right cluster. On an existing deployment, compare the proposed Applications
+   with the live ones first; do not replace working sources or overwrite live overrides from the
+   public inventory.
 
-2. Apply the `ApplicationSet`:
+## Adopt or restore one application at a time
 
-   ```bash
-   kubectl apply -f argocd/applicationset.yaml
-   ```
+Previously compared Helm releases were a point-in-time audit, not a guarantee of a no-op
+adoption. Argo CD renders Helm manifests and applies them directly rather than running `helm
+install` or `helm upgrade`. Compare each current render against the live resources before
+adoption, including resource names, selectors, images, Secret references, front ends, and volumes.
+Look for changes that would restart an existing workload or create a second owner of a Secret,
+route, VIP, or writable volume.
 
-   This generates 44 `Application` resources, all unsynced (no `syncPolicy.automated` anywhere).
-   Nothing changes on the cluster yet.
+- **Storage:** Bring up the reviewed CSI prerequisites first. Do not apply the legacy bulk
+  storage Application. Review PV/PVC bindings individually, verify the expected claim and storage
+  path, fence any old writers, and wait for the required claims to bind before starting consumers.
+  Prefer an isolated restore when a storage or database version changes or when recovery is unproven.
+- **Secrets:** Keep the sync hold until the reviewed chart render leaves externally managed
+  Secrets under their existing owner, the expected Secrets exist, and application checks pass.
+- **Network:** Verify VIP and hostname ownership before enabling a route. Do not expose the
+  Kubernetes or Argo CD API publicly. Test TLS and access control from the intended client path.
+- **Sync:** Wave labels are categories, not permission to sync several Applications together.
+  Manually sync only the approved application or resources after reviewing the Argo diff. Leave
+  pruning and autosync off; do not restart production workloads as part of GitOps adoption.
+  Verify health and client behavior before proceeding to the next application.
 
-3. For each `Application` — order doesn't matter here the way it does for a fresh cluster,
-   everything's already running — check its diff first:
-
-   ```bash
-   argocd app diff <name>
-   ```
-
-   Per the dry-run checklist, this should already be empty for the 41 confirmed-clean releases.
-   `mariadb-operator` will show a diff (the unapplied `mariadb-test` CR) — expected, not a
-   problem. `smartctl-exporter` is a net-new release that has never been deployed, so it will show
-   a full creation diff rather than an empty one — also expected; it's the one app in this list
-   where the first sync genuinely creates resources instead of adopting them. If anything else
-   shows an unexpected diff, live has drifted since 2026-07-15/16 — treat it the same way the
-   checklist did: figure out which side is right before syncing, don't assume the chart wins.
-
-4. Sync each `Application` once its diff looks right:
-
-   ```bash
-   argocd app sync <name>
-   ```
-
-   Should be a no-op apply for the 41 clean ones — ArgoCD adds its own tracking label to the
-   resources, nothing else changes, no pod restarts.
-
-5. **The moment an `Application` is synced, stop running `helm upgrade` against that release by
-   hand.** Both tools will still work and both think they own the resources — if you (or a stale
-   script/habit) runs `helm upgrade` after ArgoCD has adopted a release, whichever one applies last
-   wins, and they'll silently fight if run repeatedly. (`charts/helmfile/` used to be listed here
-   as the other thing to retire; it was deleted on 2026-11-14 — it never actually deployed
-   anything, and having a second apparent source of truth caused confusion. Recoverable from git
-   history if ever needed.)
-
-6. Optional, once confident: the old Helm release history (`sh.helm.release.v1.<name>.v<N>`
-   Secrets in each release's namespace) is now stale — ArgoCD doesn't create or update these, so
-   `helm list` will keep showing the release at whatever revision it was on the moment ArgoCD took
-   over, forever. Not harmful to leave, but can be confusing later. Delete them per-namespace if
-   it bothers you; nothing reads them once ArgoCD owns the release.
-
-## Fresh cluster (after a wipe)
-
-Nothing exists yet — order matters here in a way it doesn't for the transition case above.
-
-1. Apply `storage-app.yaml` and **wait for it to fully sync before doing anything else**:
-
-   ```bash
-   kubectl apply -f argocd/storage-app.yaml
-   argocd app sync storage
-   kubectl get pv,pvc -A   # confirm everything is Bound
-   ```
-
-   This is the step that actually matters for the "keep the data" goal — it recreates all 47
-   PV/PVC pairs pointing at the same Ceph `rootPath`s as before, so each `PersistentVolume` binds
-   to the same underlying data. If any PVC comes up `Pending` instead of `Bound`, stop and debug
-   before proceeding — every chart below assumes its `existingClaim` is already satisfied.
-
-2. Apply the `ApplicationSet`:
-
-   ```bash
-   kubectl apply -f argocd/applicationset.yaml
-   ```
-
-   Same as the transition case, this generates 44 unsynced `Application` resources. Unlike the
-   transition case, these now have to be synced in wave order — nothing exists yet, so e.g. an
-   ingress created before `cert-manager` is up just won't get a certificate until `cert-manager`
-   catches up. Each generated `Application` carries a plain `wave` label (`0`-`3`, duplicating the
-   `argocd.argoproj.io/sync-wave` annotation ArgoCD itself reads — the CLI's `-l`/`--selector`
-   flag matches labels, not annotations, hence the duplicate). Sync by wave, waiting for each wave
-   to be healthy before starting the next:
-
-   ```bash
-   argocd app sync -l wave=0 && argocd app wait -l wave=0
-   argocd app sync -l wave=1 && argocd app wait -l wave=1
-   argocd app sync -l wave=2 && argocd app wait -l wave=2
-   argocd app sync -l wave=3 && argocd app wait -l wave=3
-   ```
-
-   If this is genuinely a full disaster-recovery scenario and manually syncing 4 waves one at a
-   time is too slow, it's reasonable to temporarily add `syncPolicy.automated: {}` to the
-   `ApplicationSet` template for this one bootstrap and revert to manual afterward — but that's a
-   deliberate one-time trade, not the standing default.
-
-## Not yet part of either path
-
-- **wes-chat** — deliberately excluded (separate repo, throwaway test app). See the dry-run
-  checklist's "Excluded" section.
-- **keycloak** — deprecated, uninstalled, deliberately excluded.
+See [AGENTS.md](../AGENTS.md) for safety checks and the [K3s recovery playbook](../../../playbooks/k3s-restore.md)
+for snapshot restores. Use the private deployment profile for cluster-specific commands and decisions.

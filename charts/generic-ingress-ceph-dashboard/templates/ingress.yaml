@@ -8,6 +8,7 @@ spec:
   ports:
     - port: 8444
       targetPort: http
+{{- if .Values.ingressEnabled }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -33,3 +34,4 @@ spec:
     - hosts:
         - {{ .Values.host | quote }}
       secretName: {{ .Values.tlsSecret | quote }}
+{{- end }}

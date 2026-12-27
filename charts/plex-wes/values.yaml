@@ -43,8 +43,9 @@ image:
     repository: ghcr.io/jorenn92/maintainerr
     tag: latest
   qbittorrentExporter:
-    repository: caseyscarborough/qbittorrent-exporter
-    tag: latest
+    repository: ghcr.io/nerajchand/qbittorrent-exporter
+    tag: '0.0.1'
+    digest: sha256:f27e44cc8f624260eacaa0fca6b30249b09006f5bd3b0bcc5683a916a1f41bda
   pullPolicy: Always
 
 imagePullSecrets: []
@@ -156,7 +157,6 @@ qbittorrentExporter:
     qbittorrentSecretKey: qbittorrent-exporter
   serviceMonitor:
     enabled: true
-    targetPort: 17871
     path: /metrics
     # The namespace where Prometheus expects to find service monitors.
     # namespace: ""

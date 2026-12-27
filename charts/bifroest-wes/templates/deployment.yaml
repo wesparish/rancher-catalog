@@ -14,11 +14,15 @@ spec:
       {{- include "bifroest-wes.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if or (not .Values.configuration.existingSecret) .Values.podAnnotations }}
       annotations:
+        {{- if not .Values.configuration.existingSecret }}
         checksum/configuration: {{ include (print $.Template.BasePath "/secret-configuration.yaml") . | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- end }}
       labels:
         {{- include "bifroest-wes.selectorLabels" . | nindent 8 }}
     spec:

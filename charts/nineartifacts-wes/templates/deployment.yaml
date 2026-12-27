@@ -33,7 +33,7 @@ spec:
           env:
             - name: NINEARTIFACTS_URL
               value: {{ required "publicURL is required" .Values.publicURL | quote }}
-            {{- if .Values.ingress.enabled }}
+            {{- if or .Values.ingress.enabled .Values.trustProxy }}
             - name: NINEARTIFACTS_TRUST_PROXY
               value: "1"
             {{- end }}

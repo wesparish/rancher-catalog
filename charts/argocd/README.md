@@ -1,48 +1,30 @@
-# argocd
+# Argo CD
 
-GitOps control resources for this repo's ArgoCD deployment. See
-[`bootstrap/README.md`](bootstrap/README.md) for one-time setup — installing ArgoCD itself, and
-the two different procedures for transitioning the current cluster versus bootstrapping a fresh
-one.
+This directory holds reusable Argo CD resources and the public catalog inventory. See
+[bootstrap/README.md](bootstrap/README.md) for guarded bootstrap and adoption procedures.
 
-- `project.yaml` — the one `AppProject`, scoping this repo as the allowed source.
-- `applicationset.yaml` — one `Application` per release, generated from an inline list (name,
-  namespace, chart path, sync-wave). This is the single source of truth for what's deployed, and
-  the file to edit when adding, removing, or re-pointing a release.
-- `storage-app.yaml` — a separate, hand-written `Application` for `charts/storage/`'s static
-  PV/PVC manifests, synced at wave `-1` (before everything else).
+- `applicationset.yaml` lists public chart sources and release pins. It is not the live
+  ApplicationSet. Use the separate private deployment profile to define source credentials,
+  selected applications, hostnames, VIPs, node placement, storage, and Secret references.
+- `project.yaml` is the catalog's `AppProject` and includes a conservative sync hold for
+  applications switching to externally managed Secrets. Manage live project settings in the
+  private profile.
+- `sealed-secrets-app.yaml` pins an upstream controller release. Verify sealing-key recovery
+  before relying on encrypted Secrets for deployment or disaster recovery. The private secrets
+  source is configured separately from the public controller definition.
+- `storage-app.yaml` is a legacy bulk PV/PVC reference, not a bootstrap step. Review bindings
+  individually and use the reviewed private storage profile instead.
 
-`llm-coding` uses the tracked settings in `charts/llama-cpp/values.yaml`. Before the first sync on
-an existing cluster with the Helm release, compare Argo CD's rendered manifests with
-`helm -n llm get manifest llm-coding`.
+Keep credentials, password verifiers, private keys, and backups out of the public catalog. The
+reviewable change here is the reusable chart or inventory; the private deployment profile is the
+source of truth for cluster-specific configuration. See [AGENTS.md](AGENTS.md).
 
-## Local development
+## Local chart review
 
-Iterating on a chart and want to see it running before committing? `argocd app sync --local`
-renders manifests from your local filesystem instead of fetching from git, for one sync only —
-nothing is committed or pushed, and the Application's stored source (still pointing at GitHub) is
-unaffected, so the next normal sync goes back to using git as usual.
+Render the chart with the target Kubernetes version and non-secret test inputs. For governed
+adoptions, compare the exact reviewed revision and profile to the live Application using the
+approved Argo CD connection. A local render is not a live diff or permission to apply. Do not use
+`argocd app sync --local` to bypass reviewed sources, especially for production workloads.
 
-```bash
-argocd login <your-argocd-server>       # once per session, if not already logged in
-
-argocd app manifests pihole --local charts/pihole   # just render, don't touch the cluster
-argocd app diff pihole --local charts/pihole        # preview what would change
-argocd app sync pihole --local charts/pihole        # apply your local changes
-```
-
-Replace `pihole`/`charts/pihole` with the Application name and chart path you're working on — same
-values as the corresponding entry in `applicationset.yaml`.
-
-Notes:
-
-- This needs the `argocd` CLI logged into the ArgoCD API server — `kubectl` access alone isn't
-  enough.
-- None of the `Application`s in this repo have `syncPolicy.automated` set, so there's no self-heal
-  fighting your local sync. If an app's ever flipped to automated sync while you're actively
-  iterating on it, expect ArgoCD to notice the drift from git on its next reconcile loop
-  (~3 min) and silently revert your local changes back.
-- Once you're happy with a change, commit and push it normally — `--local` is for the iteration
-  loop, not a substitute for actually landing the change in git. A change that only exists via
-  `--local` sync doesn't survive the next sync (manual or automated) from anyone else, and
-  wouldn't be there after a wipe/redeploy.
+Keep `syncPolicy.automated.enabled`, `prune`, and `selfHeal` false. Wave labels do not impose
+ordering between separate Applications and are not permission to bulk sync.

@@ -38,7 +38,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "bifroest-wes.configSecretName" -}}
-{{- printf "%s-configuration" (include "bifroest-wes.fullname" .) }}
+{{- default (printf "%s-configuration" (include "bifroest-wes.fullname" .)) .Values.configuration.existingSecret -}}
 {{- end }}
 
 {{- /* Writable state directory (PVC mount): host keys. */ -}}

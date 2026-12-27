@@ -84,13 +84,7 @@ backups:
         # kubectl -n borg create secret generic borg-passphrase \
         #   --from-literal=borg-passphrase=<secret password>
         borg_passphrase: borg-passphrase
-        # Create a K8s secret for the SSH key:
-        # kubectl -n borg create secret generic ssh-key \
-        #   --from-literal=id_rsa='-----BEGIN OPENSSH PRIVATE KEY-----
-        # abcdef1234.....abcdef1234
-        # abcdef1234.....abcdef1234
-        # -----END OPENSSH PRIVATE KEY-----
-        #'
+        # Provision the SSH key directly in the cluster or through the private secret workflow.
         ssh_key: ssh-key
     cron: '@daily'
     repositories:

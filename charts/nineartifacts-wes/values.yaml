@@ -6,6 +6,9 @@ image:
 # The browser origin is also the WebAuthn origin. Keep it stable after passkey registration.
 publicURL: https://9artifacts.elastiscale.net
 
+# Enable for a trusted proxy managed independently of this chart's Ingress.
+trustProxy: false
+
 persistence:
   existingClaim: 9artifacts-data
 

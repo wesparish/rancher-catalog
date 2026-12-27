@@ -1,7 +1,10 @@
+{{- $annotations := default dict .Values.ingress.annotations -}}
+{{- if and .Values.ingress.enabled (hasKey $annotations "nginx.ingress.kubernetes.io/auth-secret") (not .Values.onlyOffice.existingAuthSecret) -}}
 apiVersion: v1
 kind: Secret
 metadata:
   name: basic-auth
 type: Opaque
 data:
-  auth: {{ .Values.onlyOffice.auth | b64enc }}
+  auth: {{ required "Set onlyOffice.existingAuthSecret or provide onlyOffice.auth from a private deployment override" .Values.onlyOffice.auth | b64enc }}
+{{- end }}

@@ -84,6 +84,10 @@ certificate:
   create: true
   issuer: letsencrypt-production
 
+configuration:
+  # Existing Secret with a configuration.yaml key; bypasses Helm's OIDC lookup and render.
+  existingSecret: ""
+
 oidc:
   # Authentik OAuth2/OpenID Provider slug "bifroest" (confidential client).
   # Redirect URI registered in Authentik: https://ssh.elastiscale.net/login/callback

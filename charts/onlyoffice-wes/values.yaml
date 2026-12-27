@@ -24,7 +24,9 @@ serviceAccount:
   name: ""
 
 onlyOffice:
-  auth: wes:$apr1$ABC123ReplaceMe
+  existingJWTSecret: "" # Secret with the jwt-secret key; shared with the document client.
+  existingAuthSecret: basic-auth # Provision this Secret with an htpasswd file in the auth key.
+  auth: "" # Use only with an external, unpublished values override when existingAuthSecret is empty.
   persistence:
     existingClaim: onlyoffice-data
 

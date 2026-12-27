@@ -49,6 +49,8 @@ gitea:
       #   --from-literal=password=<pwd> \
       #   --from-literal=email=wes@elastiscale.net
       existingSecret: gitea-admin-secret
+    # Existing Secret with one file per INI section, in place of the generated inline config.
+    inlineConfigExistingSecret: ""
     config:
       database:
         DB_TYPE: postgres

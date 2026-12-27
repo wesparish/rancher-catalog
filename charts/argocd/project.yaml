@@ -4,9 +4,16 @@ metadata:
   name: homelab
   namespace: argocd
 spec:
-  description: Home lab applications deployed from rancher-catalog
+  description: Home lab applications declared by the rancher-catalog ApplicationSet
   sourceRepos:
-    - git@github.com:wesparish/rancher-catalog.git
+    - https://github.com/wesparish/rancher-catalog.git
+    - https://github.com/wesparish/docker-fs-search.git
+    - https://github.com/wesparish/quarm-charm-calculator.git
+    - https://bitnami.github.io/sealed-secrets/
+    - https://prometheus-community.github.io/helm-charts
+    - https://charts.jetstack.io
+    - https://helm.mariadb.com/mariadb-operator
+    - https://helm.ngc.nvidia.com/nvidia
   destinations:
     - namespace: '*'
       server: https://kubernetes.default.svc
@@ -16,3 +23,18 @@ spec:
   namespaceResourceWhitelist:
     - group: '*'
       kind: '*'
+  # Remove each hold only after Argo CD can render the published existing-Secret chart
+  # without the corresponding Secret resources, and that app's cutover gates pass.
+  syncWindows:
+    - kind: deny
+      schedule: "* * * * *"
+      duration: 2m
+      applications:
+        - authentik
+        - bifroest
+        - docker-fs-search
+        - gitea
+        - guacamole
+        - jitsi
+        - onlyoffice
+      manualSync: false
