@@ -37,7 +37,7 @@ spec:
               mkdir -p -- "$backup_dir"
               dump=$(mktemp "$backup_dir/.immich.sql.XXXXXX")
               trap 'rm -f -- "$dump"' EXIT
-              pg_dump --host immich-postgresql -U immich -d immich -p 5432 --file="$dump"
+              pg_dump --host immich-database -U immich -d immich -p 5432 --file="$dump"
               mv -f -- "$dump" "$backup_dir/immich.sql"
               # A directory can reach the age cutoff before its dump does.
               find "$backup_root" -mindepth 2 -maxdepth 2 -type f -name immich.sql -mtime +10 -delete
@@ -46,4 +46,4 @@ spec:
           volumes:
           - name: immich-postgres-backup
             persistentVolumeClaim:
-              claimName: immich-data
+              claimName: {{ .Values.postgresql.existingClaim }}

@@ -1,106 +1,59 @@
+nodeSelector: {}
+
+postgresql:
+  image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:b1d33572a9a0634aa6d344077467ad32847812a37fa3859f702952cba22a2f55
+  existingClaim: immich-data
+  subPath: postgres-vectorchord
+
 immich:
-  postgresql:
-    enabled: true
-    global:
-      postgresql:
-        auth:
-          # Keys:
-          #  adminPasswordKey: postgres-password
-          #  userPasswordKey: password
-          #  replicationPasswordKey: replication-password
-          existingSecret: postgres-secret
-    primary:
-      persistence:
-        existingClaim: immich-data
-        subPath: postgres-data
-
-  redis:
-    enabled: true
-    architecture: standalone
-    auth:
-      enabled: false
-    image:
-      registry: docker.io
-      repository: bitnamilegacy/redis
-    master:
-      persistence:
-        existingClaim: immich-data
-        subPath: redis-data
-
-
+  controllers:
+    main:
+      containers:
+        main:
+          image:
+            tag: v4.0.1
   immich:
     persistence:
       library:
-        enabled: true
-        type: pvc
         existingClaim: immich-data
-        # Seems to be broken? 20230608
-        subPath: immich
-
-  typesense:
+  server:
+    controllers:
+      main:
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              tag: v4.0.1@sha256:beddd332b338ed8258c10b2131f757ce6207f4f29ff5989510e3be1e5cea45ee
+            env:
+              DB_HOSTNAME: immich-database
+              DB_DATABASE_NAME: immich
+              DB_USERNAME: immich
+              DB_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: postgres-secret
+                    key: postgres-password
+            probes:
+              startup:
+                spec:
+                  failureThreshold: 90
+    service:
+      main:
+        ports:
+          http:
+            port: 3001
+    persistence:
+      data:
+        existingClaim: immich-data
+        globalMounts:
+          - path: /data
+            subPath: immich
+  valkey:
     enabled: true
     persistence:
-      tsdata:
-        enabled: true
-        existingClaim: immich-typesense-data
-      library:
-        enabled: true
-        type: pvc
+      data:
+        type: persistentVolumeClaim
         existingClaim: immich-data
-        subPath: immich
-    image:
-      repository: docker.io/typesense/typesense
-      pullPolicy: IfNotPresent
-
-  env:
-    DB_PASSWORD:
-      valueFrom:
-        secretKeyRef:
-          name: postgres-secret
-          key: postgres-password
-
-  server:
-    image:
-      pullPolicy: Always
-    persistence:
-      library:
-        subPath: immich
-
-    ingress:
-      main:
-        enabled: true
-        # primary: false
-        annotations:
-          kubernetes.io/ingress.class: "nginx-wes"
-          kubernetes.io/tls-acme: "true"
-          # proxy-body-size is set to 0 to remove the body limit on file uploads
-          nginx.ingress.kubernetes.io/proxy-body-size: "0"
-        hosts:
-          - host: immich.elastiscale.net
-            paths:
-              - path: "/"
-        tls:
-          - secretName: immich-elastiscale.net
-            hosts:
-              - immich.elastiscale.net
-
-  microservices:
-    image:
-      pullPolicy: Always
-    persistence:
-      library:
-        subPath: immich
-
-  machine-learning:
-    image:
-      pullPolicy: Always
-    persistence:
-      library:
-        subPath: immich
-
-  web:
-    image:
-      pullPolicy: Always
-    persistence:
-      library:
-        subPath: immich
+        globalMounts:
+          - path: /data
+            subPath: valkey
