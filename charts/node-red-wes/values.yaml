@@ -22,8 +22,8 @@ node-red:
           - node-red.elastiscale.net
         certificate:
           enabled: false
-  nodeSelector:
-    ceph-client: "true"
+  # Node placement belongs in the deployment profile.
+  nodeSelector: {}
 
   settings:
     name: settings-config
