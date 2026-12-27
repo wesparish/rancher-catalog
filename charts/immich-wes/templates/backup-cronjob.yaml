@@ -4,6 +4,7 @@ metadata:
   name: immich-postgres-backup
 spec:
   concurrencyPolicy: Forbid
+  suspend: false
   schedule: "0 0 * * *"
   jobTemplate:
     spec:
