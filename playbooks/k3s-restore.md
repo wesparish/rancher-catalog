@@ -35,7 +35,7 @@ sudo systemctl stop k3s-agent && sudo /usr/local/bin/k3s-killall.sh
 
 ## 2. Restore one server from a local copy
 
-Choose one recovery server (**S1**). Leave all peers stopped. Restore its private K3s configuration first, including the effective `token-file` and any custom settings passed by systemd. Point the service and the restore command at the **same** original server token. Check that inherited arguments do not override this choice. Do not configure a new external datastore or open the API on the WAN.
+Choose one recovery server (**S1**). Leave all peers stopped. Restore its private K3s configuration first, including the effective `token-file` and any custom settings passed by systemd. Point the service and the restore command at the **same** original server token. Check that inherited arguments do not override this choice. On a blank server, seed `server/token` in the configured K3s data directory before restoring: K3s can require that file during reset even when `--token-file` is set. Do not overwrite a different token. Do not configure a new external datastore or open the API on the WAN.
 
 Download an S3 or off-site snapshot outside Kubernetes first; the cluster's S3 config Secret is unavailable during restore. Verify the expected digest from the trusted backup record. On **S1 only**, in Bash:
 
@@ -46,14 +46,25 @@ Download an S3 or off-site snapshot outside Kubernetes first; the cluster's S3 c
   read -r -p 'Absolute path to the local snapshot: ' snapshot
   read -r -p 'Expected SHA-256 from the backup record: ' expected
   read -r -p 'Absolute path to the original server token file: ' token_file
-  [[ "$snapshot" == /* && "$token_file" == /* && "$expected" =~ ^[0-9a-fA-F]{64}$ ]]
+  read -r -p 'K3s data directory [/var/lib/rancher/k3s]: ' data_dir
+  data_dir=${data_dir:-/var/lib/rancher/k3s}
+  [[ "$snapshot" == /* && "$token_file" == /* && "$data_dir" == /* && "$expected" =~ ^[0-9a-fA-F]{64}$ ]]
   [[ $(sudo systemctl show k3s --property=ActiveState --value) == inactive ]]
   sudo test -s "$snapshot"
   sudo test -s "$token_file"
   [[ $(sudo stat -Lc '%u:%a' -- "$token_file") == 0:600 ]]
   actual=$(sudo sha256sum -- "$snapshot")
   [[ ${actual%% *} == "${expected,,}" ]]
-  sudo k3s server --cluster-reset --cluster-reset-restore-path="$snapshot" \
+  server_token="$data_dir/server/token"
+  if sudo test -e "$server_token" || sudo test -L "$server_token"; then
+    if ! sudo cmp -s -- "$token_file" "$server_token"; then
+      printf 'Existing K3s server token differs; no restore attempted.\n' >&2
+      exit 1
+    fi
+  else
+    sudo install -D -m 0600 -o root -g root -- "$token_file" "$server_token"
+  fi
+  sudo k3s server --data-dir="$data_dir" --cluster-reset --cluster-reset-restore-path="$snapshot" \
     --etcd-s3=false --token-file="$token_file"
 )
 ```
