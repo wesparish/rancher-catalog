@@ -24,6 +24,10 @@ spec:
       labels:
         {{- include "bifrost-wes.valkeySelectorLabels" . | nindent 8 }}
     spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         # The image ships a valkey user at 999:999. Its entrypoint only drops
