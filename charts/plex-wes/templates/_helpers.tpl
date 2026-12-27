@@ -50,6 +50,11 @@ app.kubernetes.io/name: {{ include "plex-wes.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- define "plex-wes.companionImage" -}}
+{{- $image := index .root.Values.image .name -}}
+{{- $image.reference | default (printf "%s:%s" $image.repository ($image.tag | default .root.Chart.AppVersion)) -}}
+{{- end }}
+
 {{/*
 Create the name of the service account to use
 */}}

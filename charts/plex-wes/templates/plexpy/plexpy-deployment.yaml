@@ -24,7 +24,7 @@ spec:
         - name: {{ .Chart.Name }}-plexpy
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.plexpy.repository }}:{{ .Values.image.plexpy.tag | default .Chart.AppVersion }}"
+          image: {{ include "plex-wes.companionImage" (dict "root" . "name" "plexpy") | quote }}
           imagePullPolicy: Always
           ports:
             - name: plexpy
@@ -52,7 +52,7 @@ spec:
               port: 8181
           resources:
             {{- toYaml .Values.plexpy.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
+      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}

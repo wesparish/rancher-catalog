@@ -68,7 +68,7 @@ spec:
               port: http
           resources:
             {{- toYaml .Values.qbittorrentExporter.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
+      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}

@@ -31,7 +31,7 @@ spec:
         - name: {{ .Chart.Name }}-maintainerr
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.maintainerr.repository }}:{{ .Values.image.maintainerr.tag | default .Chart.AppVersion }}"
+          image: {{ include "plex-wes.companionImage" (dict "root" . "name" "maintainerr") | quote }}
           env:
             - name: PUID
               value: "{{ .Values.allServarr.puid }}"
@@ -64,7 +64,7 @@ spec:
               port: maintainerr-web
           resources:
             {{- toYaml .Values.maintainerr.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
+      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}

@@ -199,6 +199,7 @@ jellyfin:
       nvidia.com/gpu: "1"
 
 watchstate:
+  enabled: true
   # ingress:
   #   enabled: true
   #   annotations:
@@ -254,6 +255,9 @@ seerr:
   resources: {}
 
 qbittorrent:
+  sysctlImage: ubuntu:18.04
+  # Set nodeSelector here to override the release placement for the CronJob.
+  portRandomizer: {}
   vpn:
     enabled: false
   ingress:
@@ -340,6 +344,10 @@ autoscaling:
   # targetMemoryUtilizationPercentage: 80
 
 nodeSelector: {}
+# Companions can use independent placement and a separate media claim.
+# Images may set image.<component>.reference to a full pinned image reference.
+companions:
+  mediaClaim: ""
 
 tolerations: []
 

@@ -31,7 +31,7 @@ spec:
         - name: {{ .Chart.Name }}-zap2xml
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.zap2xml.repository }}:{{ .Values.image.zap2xml.tag | default .Chart.AppVersion }}"
+          image: {{ include "plex-wes.companionImage" (dict "root" . "name" "zap2xml") | quote }}
           env:
             - name: USERNAME
               valueFrom:
@@ -55,7 +55,7 @@ spec:
             mountPath: /data
           resources:
             {{- toYaml .Values.zap2xml.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
+      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -70,4 +70,4 @@ spec:
       volumes:
       - name: plex-data
         persistentVolumeClaim:
-          claimName: {{ .Values.plex.persistence.plexData }}
+          claimName: {{ .Values.companions.mediaClaim | default .Values.plex.persistence.plexData }}

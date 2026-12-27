@@ -1,3 +1,4 @@
+{{- if .Values.watchstate.enabled }}
 # Deploys watchstate
 apiVersion: apps/v1
 kind: Deployment
@@ -89,3 +90,4 @@ spec:
       - name: servarr-data
         persistentVolumeClaim:
           claimName: {{ .Values.plex.persistence.servarrData }}
+{{- end }}

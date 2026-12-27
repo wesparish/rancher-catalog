@@ -29,7 +29,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       initContainers:
         - name: init-sysctl
-          image: ubuntu:18.04
+          image: {{ .Values.qbittorrent.sysctlImage | quote }}
           imagePullPolicy: IfNotPresent
           securityContext:
             privileged: true
@@ -42,7 +42,7 @@ spec:
         - name: {{ .Chart.Name }}-qbittorrent
           securityContext:
             privileged: true
-          image: "{{ .Values.image.qbittorrent.repository }}:{{ .Values.image.qbittorrent.tag | default .Chart.AppVersion }}"
+          image: {{ include "plex-wes.companionImage" (dict "root" . "name" "qbittorrent") | quote }}
           env:
             - name: PUID
               value: "{{ .Values.allServarr.puid }}"
@@ -85,7 +85,7 @@ spec:
               port: qbittorrent-web
           resources:
             {{- toYaml .Values.qbittorrent.resources | nindent 12 }}
-      {{- with .Values.nodeSelector }}
+      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -100,7 +100,7 @@ spec:
       volumes:
       - name: plex-data
         persistentVolumeClaim:
-          claimName: {{ .Values.plex.persistence.plexData }}
+          claimName: {{ .Values.companions.mediaClaim | default .Values.plex.persistence.plexData }}
       - name: servarr-data
         persistentVolumeClaim:
           claimName: {{ .Values.plex.persistence.servarrData }}
