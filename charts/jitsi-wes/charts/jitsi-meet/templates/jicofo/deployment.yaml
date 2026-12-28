@@ -34,6 +34,10 @@ spec:
       serviceAccountName: {{ include "jitsi-meet.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.jicofo.podSecurityContext | nindent 8 }}
+      {{- with .Values.jicofo.extraInitContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       volumes:
       - name: config
         emptyDir: {}
@@ -52,6 +56,9 @@ spec:
               path: jicofo.conf
             - key: logging.properties
               path: logging.properties
+      {{- with .Values.jicofo.extraVolumes }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
@@ -102,6 +109,9 @@ spec:
           - name: custom-defaults
             mountPath: /defaults/logging.properties
             subPath: logging.properties
+          {{- end }}
+          {{- with .Values.jicofo.extraVolumeMounts }}
+          {{- toYaml . | nindent 10 }}
           {{- end }}
         {{- if .Values.jicofo.metrics.enabled }}
         - name: metrics

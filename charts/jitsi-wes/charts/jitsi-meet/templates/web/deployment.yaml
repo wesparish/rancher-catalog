@@ -33,6 +33,10 @@ spec:
       serviceAccountName: {{ include "jitsi-meet.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.web.podSecurityContext | nindent 8 }}
+      {{- with .Values.web.extraInitContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
@@ -51,10 +55,10 @@ spec:
           {{- end }}
           ports:
             - name: http
-              containerPort: 80
+              containerPort: {{ .Values.web.containerPorts.http }}
               protocol: TCP
             - name: https
-              containerPort: 443
+              containerPort: {{ .Values.web.containerPorts.https }}
               protocol: TCP
           {{- with .Values.web.livenessProbe }}
           livenessProbe:

@@ -11,6 +11,9 @@ metadata:
     {{- include "jitsi-meet.jvb.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.jvb.service.type }}
+  {{- if and (eq .Values.jvb.service.type "LoadBalancer") (kindIs "bool" .Values.jvb.service.allocateLoadBalancerNodePorts) }}
+  allocateLoadBalancerNodePorts: {{ .Values.jvb.service.allocateLoadBalancerNodePorts }}
+  {{- end }}
   {{- with .Values.jvb.service.loadBalancerIP }}
   loadBalancerIP: {{ . }}
   {{- end }}

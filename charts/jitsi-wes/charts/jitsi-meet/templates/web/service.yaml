@@ -15,6 +15,9 @@ spec:
     - port: {{ .Values.web.service.port }}
       protocol: TCP
       name: http
+      {{- with .Values.web.service.targetPort }}
+      targetPort: {{ toJson . }}
+      {{- end }}
       {{- if .Values.web.service.nodePort }}
       nodePort: {{ index .Values.web.service.nodePort }}
       {{- end }}

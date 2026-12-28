@@ -92,6 +92,7 @@ affinity: {}
 extraEnvs: []
 extraEnvFrom: []
 secretEnvs: {}
+extraInitContainers: []
 
 extraVolumes: []
   # - name: prosody-modules

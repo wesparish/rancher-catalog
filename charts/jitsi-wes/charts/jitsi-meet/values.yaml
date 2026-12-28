@@ -54,6 +54,9 @@ web:
   replicaCount: 1
   image:
     repository: jitsi/web
+  containerPorts:
+    http: 80
+    https: 443
 
   ## Override the image-provided configuration files:
   #  See https://github.com/jitsi/docker-jitsi-meet/tree/master/web/rootfs
@@ -74,9 +77,12 @@ web:
       _custom_config_js: ""
 
   extraEnvs: {}
+  extraInitContainers: []
   service:
     type: ClusterIP
     port: 80
+    # Unset uses the Service port; set to http to follow the named container port.
+    targetPort:
     ## If you want to expose the Jitsi Web service directly
     #  (bypassing the Ingress Controller), use this:
     #
@@ -193,6 +199,9 @@ jicofo:
   tolerations: []
   affinity: {}
   extraEnvs: {}
+  extraInitContainers: []
+  extraVolumes: []
+  extraVolumeMounts: []
 
   metrics:
     enabled: false
@@ -246,6 +255,8 @@ jvb:
   service:
     enabled:
     type: ClusterIP
+    # Unset uses Kubernetes' default for LoadBalancer Services.
+    allocateLoadBalancerNodePorts:
     externalTrafficPolicy: Cluster
     externalIPs: []
     ## If type is set to LoadBalancer and the cluster is dual stack, ipFamilyPolicy can be set to enable dual stack
@@ -285,6 +296,7 @@ jvb:
   tolerations: []
   affinity: {}
   extraEnvs: {}
+  extraInitContainers: []
 
   metrics:
     enabled: false
