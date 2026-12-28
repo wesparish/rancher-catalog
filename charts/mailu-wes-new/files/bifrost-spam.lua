@@ -1,5 +1,11 @@
--- Mailu's Rspamd 3.8 does not ship the GPT module.
-local key = os.getenv('RSPAMD_BIFROST_KEY')
+-- Mailu's Rspamd 3.8 does not ship the GPT module, and its entrypoint
+-- sanitizes the environment before starting Rspamd.
+local credential = io.open('/run/secrets/mailu-rspamd-bifrost/virtual-key', 'r')
+if not credential then
+  return
+end
+local key = credential:read('*l')
+credential:close()
 if not key or key == '' then
   return
 end

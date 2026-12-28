@@ -71,21 +71,24 @@ mailu:
 
   # The model check is inactive until this namespace has its dedicated Secret.
   rspamd:
-    extraEnvVars:
-      - name: RSPAMD_BIFROST_KEY
-        valueFrom:
-          secretKeyRef:
-            name: mailu-rspamd-bifrost
-            key: virtual-key
-            optional: true
     extraVolumes:
       - name: bifrost-rule
         configMap:
           name: '{{ .Release.Name }}-rspamd-bifrost'
+      - name: bifrost-key
+        secret:
+          secretName: mailu-rspamd-bifrost
+          optional: true
+          items:
+            - key: virtual-key
+              path: virtual-key
     extraVolumeMounts:
       - name: bifrost-rule
         mountPath: /etc/rspamd/rspamd.local.lua
         subPath: rspamd.local.lua
+        readOnly: true
+      - name: bifrost-key
+        mountPath: /run/secrets/mailu-rspamd-bifrost
         readOnly: true
 
   clamav:
