@@ -3,10 +3,14 @@
 # Declare variables to be passed into your templates.
 
 vaultwarden:
+  image:
+    tag: "1.38.0"
+
   vaultwarden:
     domain: https://vaultwarden.elastiscale.net
     allowSignups: true
-    signupDomains: elastiscale.net
+    signupDomains:
+      - elastiscale.net
     verifySignup: true
     requireEmail: true
 
@@ -15,10 +19,7 @@ vaultwarden:
       host: mailu-postfix.mailu
       from: vaultwarden@elastiscale.net
       security: "off"
-      port: 25
-
-    service:
-      externalTrafficPolicy: local
+      port: "25"
 
   ingress:
     enabled: true
