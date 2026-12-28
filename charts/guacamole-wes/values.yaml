@@ -36,13 +36,24 @@ guacamole:
   guacd:
     image:
       repository: "guacamole/guacd"
-      tag: "1.5.4"
+      tag: "1.6.0@sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f"
       pullPolicy: "IfNotPresent"
   guacamole:
     image:
       repository: "guacamole/guacamole"
-      tag: "1.5.4"
+      tag: "1.6.0@sha256:f344085e618bb05e22b964b0208dbd06d3468275bac70206f93805245e067b40"
       pullPolicy: "IfNotPresent"
+    # Map the webapp's environment names to keys in the existing application Secret.
+    # Do not import the deprecated POSTGRES_* names into the 1.6.0 webapp.
+    secretEnv:
+      GUACD_HOSTNAME: GUACD_HOSTNAME
+      GUACD_PORT: GUACD_PORT
+      POSTGRESQL_DATABASE: POSTGRES_DATABASE
+      POSTGRESQL_HOSTNAME: POSTGRES_HOSTNAME
+      POSTGRESQL_PASSWORD: POSTGRES_PASSWORD
+      POSTGRESQL_PORT: POSTGRES_PORT
+      POSTGRESQL_USERNAME: POSTGRES_USER
+      WEBAPP_CONTEXT: WEBAPP_CONTEXT
   ingress:
     enabled: true
     className: null
