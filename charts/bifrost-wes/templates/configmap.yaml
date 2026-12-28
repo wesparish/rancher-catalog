@@ -1,4 +1,6 @@
-{{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
+{{- $spamBert := .Values.spamBert.existingSecret }}
+{{- $predictRoute := "76855591-61c9-4ee8-813c-b4c20d80db29" }}
+{{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret $spamBert }}
 # Default split mode seeds only the resources below, preserving DB-managed
 # providers, virtual keys, governance, and client settings.
 #
@@ -17,12 +19,33 @@ data:
   config.json: |
     {
       "$schema": "https://www.getbifrost.ai/schema"
-      {{- if .Values.rspamdVirtualKeySecret }},
+      {{- if $spamBert }},
+      "relays": [
+        {
+          "name": "mail-spam-bert",
+          "base_url": {{ printf "http://%s-spam-bert.%s.svc.cluster.local:8080" .Release.Name .Release.Namespace | quote }},
+          "auth": { "type": "bearer" },
+          "credential": { "value": "env.SPAM_BERT_UPSTREAM_KEY" },
+          "network": { "timeout_seconds": 3, "max_conns_per_host": 8 },
+          "routes": [
+            { "id": {{ $predictRoute | quote }}, "method": "POST", "path": "/predict", "billable": false,
+              "body_overrides": { "raw_scores": false, "truncate": true } }
+          ]
+        }
+      ]
+      {{- end }}
+      {{- if or .Values.rspamdVirtualKeySecret $spamBert }},
       "governance": {
         "rate_limits": [
+          {{- if .Values.rspamdVirtualKeySecret }}
           { "id": "mailu-rspamd-per-minute", "request_max_limit": 30, "request_reset_duration": "1m" }
+          {{- end }}
+          {{- if $spamBert }}{{ if .Values.rspamdVirtualKeySecret }},{{ end }}
+          { "id": "mail-spam-eval-per-minute", "request_max_limit": 120, "request_reset_duration": "1m" }
+          {{- end }}
         ],
         "virtual_keys": [
+          {{- if .Values.rspamdVirtualKeySecret }}
           {
             "id": "mailu-rspamd",
             "name": "mailu-rspamd",
@@ -35,6 +58,24 @@ data:
               { "provider": "qwen3-5-9b", "allowed_models": ["qwen3.5-9b-fast"], "key_ids": ["*"] }
             ]
           }
+          {{- end }}
+          {{- if $spamBert }}{{ if .Values.rspamdVirtualKeySecret }},{{ end }}
+          {
+            "id": "mail-spam-eval",
+            "name": "mail-spam-eval",
+            "value": "env.SPAM_EVAL_KEY",
+            "is_active": true,
+            "allow_all_providers": false,
+            "disable_content_logging": true,
+            "rate_limit_id": "mail-spam-eval-per-minute",
+            "provider_configs": [
+              { "provider": "qwen3-5-9b", "allowed_models": ["qwen3.5-9b-fast"], "key_ids": ["*"] }
+            ],
+            "relay_configs": [
+              { "relay_name": "mail-spam-bert", "routes": [{{ $predictRoute | quote }}] }
+            ]
+          }
+          {{- end }}
         ]
       }
       {{- end }}

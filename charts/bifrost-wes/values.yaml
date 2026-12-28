@@ -20,6 +20,13 @@ existingSecret: ""
 # Optional existing Secret with a virtual-key entry for Mailu Rspamd.
 rspamdVirtualKeySecret: ""
 
+spamBert:
+  # Set to an existing Secret with virtual-key and upstream-key entries to
+  # deploy BERT-Tiny and enable the separate spam benchmark key.
+  existingSecret: ""
+  nodeSelector:
+    nvidia.com/gpu.product: NVIDIA-A2-SHARED
+
 ingress:
   enabled: false
   className: nginx

@@ -16,7 +16,7 @@ spec:
     metadata:
       labels:
         {{- include "bifrost-wes.selectorLabels" . | nindent 8 }}
-      {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
+      {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret .Values.spamBert.existingSecret }}
       annotations:
         # Roll the pods when the chart-owned config.json changes.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
@@ -89,6 +89,18 @@ spec:
                   name: {{ . | quote }}
                   key: virtual-key
             {{- end }}
+            {{- with .Values.spamBert.existingSecret }}
+            - name: SPAM_EVAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: virtual-key
+            - name: SPAM_BERT_UPSTREAM_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: upstream-key
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -116,7 +128,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
-            {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
+            {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret .Values.spamBert.existingSecret }}
             - name: config
               mountPath: /app/data/config.json
               subPath: config.json
@@ -128,7 +140,7 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: {{ required "persistence.existingClaim is required" .Values.persistence.existingClaim | quote }}
-        {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
+        {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret .Values.spamBert.existingSecret }}
         - name: config
           configMap:
             name: {{ .Release.Name }}-config
