@@ -1,3 +1,4 @@
+{{- if .Values.runner.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -50,3 +51,4 @@ spec:
           {{- if .Values.runner.persistence.subPath }}
           subPath: {{ .Values.runner.persistence.subPath }}
           {{- end }}
+{{- end }}

@@ -1,4 +1,8 @@
+backup:
+  enabled: true
+
 runner:
+  enabled: true
   registrationToken:
     # kubectl -n gitea create secret generic runner-secret \
     #   --from-literal=token=<runner token>

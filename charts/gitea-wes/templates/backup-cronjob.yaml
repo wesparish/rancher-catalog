@@ -1,6 +1,6 @@
 ---
-# Only backup if persistence is enabled and mounted
-{{- if .Values.gitea.persistence.enabled }}
+# Only backup if enabled and persistence is mounted
+{{- if and .Values.backup.enabled .Values.gitea.persistence.enabled }}
   {{- if .Values.gitea.persistence.mount }}
 apiVersion: v1
 kind: ServiceAccount
