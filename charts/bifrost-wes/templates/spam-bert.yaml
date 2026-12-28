@@ -52,7 +52,7 @@ spec:
               done
               sha256sum -c <<'CHECKSUMS'
               5bb627b957b5b18231130f3c17d8ec5d25298de59116c7a6d6fa3fb675522f53  model.safetensors
-              73ddf2ba3204ced2b49607ba82b7ed4ceffc5cfad1ec19c6be162146b5da7db9  tokenizer.json
+              435667fab0c06c165b1283ecb422497c37124f2d6a35b2ac73dc876332fc9518  tokenizer.json
               CHECKSUMS
           securityContext: &restricted
             allowPrivilegeEscalation: false
