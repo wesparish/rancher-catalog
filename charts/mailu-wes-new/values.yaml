@@ -54,6 +54,11 @@ mailu:
     #   --from-literal=relay-password=<pwd>
     existingSecret: mailu-external-relay-credentials
 
+  admin:
+    extraEnvVars:
+      - name: DEFAULT_SPAM_THRESHOLD
+        value: "70"
+
   dovecot:
     overrides:
       dovecot.conf: |
