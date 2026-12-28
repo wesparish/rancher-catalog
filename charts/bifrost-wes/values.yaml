@@ -17,6 +17,9 @@ persistence:
 # stable for as long as the associated data is retained.
 existingSecret: ""
 
+# Optional existing Secret with a virtual-key entry for Mailu Rspamd.
+rspamdVirtualKeySecret: ""
+
 ingress:
   enabled: false
   className: nginx

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-rspamd-bifrost
+data:
+  rspamd.local.lua: |
+    {{- .Files.Get "files/bifrost-spam.lua" | nindent 4 }}

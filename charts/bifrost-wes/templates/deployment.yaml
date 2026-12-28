@@ -16,7 +16,7 @@ spec:
     metadata:
       labels:
         {{- include "bifrost-wes.selectorLabels" . | nindent 8 }}
-      {{- if .Values.cache.enabled }}
+      {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
       annotations:
         # Roll the pods when the chart-owned config.json changes.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
@@ -82,6 +82,13 @@ spec:
                 secretKeyRef:
                   name: {{ required "existingSecret is required" .Values.existingSecret | quote }}
                   key: setup-token
+            {{- with .Values.rspamdVirtualKeySecret }}
+            - name: RSPAMD_BIFROST_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: virtual-key
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -109,7 +116,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /app/data
-            {{- if .Values.cache.enabled }}
+            {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
             - name: config
               mountPath: /app/data/config.json
               subPath: config.json
@@ -121,7 +128,7 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: {{ required "persistence.existingClaim is required" .Values.persistence.existingClaim | quote }}
-        {{- if .Values.cache.enabled }}
+        {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
         - name: config
           configMap:
             name: {{ .Release.Name }}-config

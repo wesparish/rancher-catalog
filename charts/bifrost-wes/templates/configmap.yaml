@@ -1,11 +1,6 @@
-{{- if .Values.cache.enabled }}
-# Chart-owned Bifrost configuration, mounted at /app/data/config.json
-# (Bifrost's app directory, APP_DIR). Split mode — Bifrost's default, which
-# applies when source_of_truth is omitted — seeds the sections below into the
-# config store and reapplies them only when this file changes; providers,
-# virtual keys, governance, and client settings stay database-owned and
-# editable from the dashboard. config_store is omitted on purpose so the
-# default SQLite store under /app/data is used.
+{{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret }}
+# Default split mode seeds only the resources below, preserving DB-managed
+# providers, virtual keys, governance, and client settings.
 #
 # vector_store.type stays "redis" for Valkey endpoints (per Bifrost docs).
 # The plugin runs direct-only exact-match mode: dimension 1, no embedding
@@ -21,7 +16,29 @@ metadata:
 data:
   config.json: |
     {
-      "$schema": "https://www.getbifrost.ai/schema",
+      "$schema": "https://www.getbifrost.ai/schema"
+      {{- if .Values.rspamdVirtualKeySecret }},
+      "governance": {
+        "rate_limits": [
+          { "id": "mailu-rspamd-per-minute", "request_max_limit": 30, "request_reset_duration": "1m" }
+        ],
+        "virtual_keys": [
+          {
+            "id": "mailu-rspamd",
+            "name": "mailu-rspamd",
+            "value": "env.RSPAMD_BIFROST_KEY",
+            "is_active": true,
+            "allow_all_providers": false,
+            "disable_content_logging": true,
+            "rate_limit_id": "mailu-rspamd-per-minute",
+            "provider_configs": [
+              { "provider": "qwen3-5-9b", "allowed_models": ["qwen3.5-9b-fast"], "key_ids": ["*"] }
+            ]
+          }
+        ]
+      }
+      {{- end }}
+      {{- if .Values.cache.enabled }},
       "vector_store": {
         "enabled": true,
         "type": "redis",
@@ -40,5 +57,6 @@ data:
           }
         }
       ]
+      {{- end }}
     }
 {{- end }}

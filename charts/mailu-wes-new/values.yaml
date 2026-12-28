@@ -69,6 +69,25 @@ mailu:
       postfix.cf: |
         smtp_sasl_security_options = noanonymous
 
+  # The model check is inactive until this namespace has its dedicated Secret.
+  rspamd:
+    extraEnvVars:
+      - name: RSPAMD_BIFROST_KEY
+        valueFrom:
+          secretKeyRef:
+            name: mailu-rspamd-bifrost
+            key: virtual-key
+            optional: true
+    extraVolumes:
+      - name: bifrost-rule
+        configMap:
+          name: '{{ .Release.Name }}-rspamd-bifrost'
+    extraVolumeMounts:
+      - name: bifrost-rule
+        mountPath: /etc/rspamd/rspamd.local.lua
+        subPath: rspamd.local.lua
+        readOnly: true
+
   clamav:
     persistence:
       existingClaim: mailu-new
