@@ -3,9 +3,11 @@
 This directory holds reusable Argo CD resources and the public catalog inventory. See
 [bootstrap/README.md](bootstrap/README.md) for guarded bootstrap and adoption procedures.
 
-- `applicationset.yaml` lists public chart sources and release pins. It is not the live
-  ApplicationSet. Use the separate private deployment profile to define source credentials,
-  selected applications, hostnames, VIPs, node placement, storage, and Secret references.
+- `applicationset.yaml` lists public chart sources and release pins. Do not apply it to the
+  live cluster. Use the separate private deployment profile for the complete application
+  inventory, hostnames, VIPs, node placement, storage, and Secret references. An omitted
+  entry can make the ApplicationSet controller delete the live Application and cascade to
+  its resources even when workload autosync and pruning are disabled.
 - `project.yaml` is the catalog's `AppProject` and includes a conservative sync hold for
   applications switching to externally managed Secrets. Manage live project settings in the
   private profile.
