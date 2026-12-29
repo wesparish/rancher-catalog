@@ -11,7 +11,7 @@ local host, port = 'bifrost.bifrost.svc.cluster.local', 8080
 local endpoint = 'http://' .. host .. ':' .. port .. '/v1/embeddings'
 local model_alias = 'spam-mail-embedding'
 local dimensions = 256
-local max_records, ttl = 100, 180 * 24 * 60 * 60
+local max_records = 100
 local threshold, ambiguity = 0.89, 0.04
 local key_prefix = 'mailu:feedback:v1:'
 local label_byte = { junk = 'J', not_junk = 'N' }
@@ -291,8 +291,7 @@ function feedback.hint(task, mailbox, subject, text, callback)
     return callback(nil)
   end
   local key = mailbox_key(mailbox)
-  make_redis_request(task, key, false, 'ZREVRANGEBYSCORE',
-      { key, '+inf', '(' .. timestamp(util.get_time() - ttl), 'LIMIT', 0, max_records },
+  make_redis_request(task, key, false, 'ZREVRANGE', { key, 0, max_records - 1 },
       function(err, records)
         if err or type(records) ~= 'table' or #records == 0 then
           return callback(nil)
@@ -306,9 +305,8 @@ end
 -- Replace the same excerpt atomically even if the alias has since rerouted.
 -- Ordering by click time prevents a slower embedding from undoing a correction.
 local store_script = [[
-local key, time, cutoff, member, ttl, limit = KEYS[1], ARGV[1], ARGV[2], ARGV[3], ARGV[4], tonumber(ARGV[5])
+local key, time, member, limit = KEYS[1], ARGV[1], ARGV[2], tonumber(ARGV[3])
 local id = string.sub(member, 1, 32)
-redis.call('ZREMRANGEBYSCORE', key, '-inf', cutoff)
 local existing = redis.call('ZRANGE', key, -limit, -1, 'WITHSCORES')
 for i = 1, #existing, 2 do
   local old = existing[i]
@@ -322,7 +320,6 @@ for i = 1, #existing, 2 do
 end
 redis.call('ZADD', key, time, member)
 redis.call('ZREMRANGEBYRANK', key, 0, -limit - 1)
-redis.call('EXPIRE', key, ttl)
 return 1
 ]]
 
@@ -347,8 +344,7 @@ function feedback.record(task, mailbox, label, subject, text, callback)
     end
     local member = digest .. namespace .. code .. string.char(unpack(bytes))
     local key = mailbox_key(mailbox)
-    make_redis_request(task, key, true, 'EVAL',
-        { store_script, 1, key, timestamp(clicked_at), timestamp(clicked_at - ttl), member, ttl, max_records },
+    make_redis_request(task, key, true, 'EVAL', { store_script, 1, key, timestamp(clicked_at), member, max_records },
         function(err, result)
           callback(not err and result == 1)
         end)
