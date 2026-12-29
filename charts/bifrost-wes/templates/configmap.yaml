@@ -31,6 +31,7 @@ data:
           },
           "network_config": {
             "base_url": {{ $embedding.baseURL | toJson }},
+            "allow_private_network": true,
             "default_request_timeout_in_seconds": 2,
             "max_retries": 0,
             "max_conns_per_host": 4
