@@ -50,8 +50,14 @@ spec:
         podAntiAffinity: {{- include "common.affinities.pods" (dict "type" .Values.primary.podAntiAffinityPreset "component" "primary" "context" $) | nindent 10 }}
         nodeAffinity: {{- include "common.affinities.nodes" (dict "type" .Values.primary.nodeAffinityPreset.type "key" .Values.primary.nodeAffinityPreset.key "values" .Values.primary.nodeAffinityPreset.values) | nindent 10 }}
       {{- end }}
-      {{- if .Values.primary.nodeSelector }}
-      nodeSelector: {{- include "common.tplvalues.render" (dict "value" .Values.primary.nodeSelector "context" $) | nindent 8 }}
+      {{- $nodeSelector := dict }}
+      {{- range $name, $value := .Values.primary.nodeSelector }}
+      {{- if not (kindIs "invalid" $value) }}
+      {{- $_ := set $nodeSelector $name $value }}
+      {{- end }}
+      {{- end }}
+      {{- if $nodeSelector }}
+      nodeSelector: {{- include "common.tplvalues.render" (dict "value" $nodeSelector "context" $) | nindent 8 }}
       {{- end }}
       {{- if .Values.primary.tolerations }}
       tolerations: {{- include "common.tplvalues.render" (dict "value" .Values.primary.tolerations "context" $) | nindent 8 }}
