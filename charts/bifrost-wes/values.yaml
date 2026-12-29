@@ -24,6 +24,13 @@ rspamdSpamTarget:
   provider: qwen3-5-9b
   model: qwen3.5-9b-fast
 
+# Target for the spam-mail-embedding alias. Leave baseURL empty to use an existing provider.
+mailFeedbackEmbedding:
+  existingSecret: ""
+  provider: mailu-feedback-embedding
+  model: qwen3-embedding-4b
+  baseURL: http://llm-coding-qwen3-embedding-4b.llm.svc.cluster.local:8080
+
 spamBert:
   # Set to an existing Secret with virtual-key and upstream-key entries to
   # deploy BERT-Tiny and enable the separate spam benchmark key.

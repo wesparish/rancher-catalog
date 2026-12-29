@@ -1,7 +1,8 @@
 {{- $spamBert := .Values.spamBert.existingSecret }}
 {{- $predictRoute := "76855591-61c9-4ee8-813c-b4c20d80db29" }}
 {{- $spamTarget := .Values.rspamdSpamTarget }}
-{{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret $spamBert }}
+{{- $embedding := .Values.mailFeedbackEmbedding }}
+{{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret $spamBert $embedding.existingSecret }}
 # Default split mode seeds only the resources below, preserving DB-managed
 # providers, virtual keys, governance, and client settings.
 #
@@ -20,6 +21,23 @@ data:
   config.json: |
     {
       "$schema": "https://www.getbifrost.ai/schema"
+      {{- if and $embedding.existingSecret $embedding.baseURL }},
+      "providers": {
+        {{ required "mailFeedbackEmbedding.provider is required" $embedding.provider | toJson }}: {
+          "custom_provider_config": {
+            "base_provider_type": "openai",
+            "is_key_less": true,
+            "allowed_requests": { "embedding": true }
+          },
+          "network_config": {
+            "base_url": {{ $embedding.baseURL | toJson }},
+            "default_request_timeout_in_seconds": 2,
+            "max_retries": 0,
+            "max_conns_per_host": 4
+          }
+        }
+      }
+      {{- end }}
       {{- if $spamBert }},
       "relays": [
         {
@@ -35,18 +53,35 @@ data:
         }
       ]
       {{- end }}
-      {{- if or .Values.rspamdVirtualKeySecret $spamBert }},
+      {{- if or .Values.rspamdVirtualKeySecret $spamBert $embedding.existingSecret }},
       "governance": {
         "rate_limits": [
-          {{- if .Values.rspamdVirtualKeySecret }}
+          {{- if $embedding.existingSecret }}
+          { "id": "mailu-spam-embedding-per-minute", "request_max_limit": 60, "request_reset_duration": "1m" }
+          {{- end }}
+          {{- if .Values.rspamdVirtualKeySecret }}{{ if $embedding.existingSecret }},{{ end }}
           { "id": "mailu-rspamd-per-minute", "request_max_limit": 30, "request_reset_duration": "1m" }
           {{- end }}
-          {{- if $spamBert }}{{ if .Values.rspamdVirtualKeySecret }},{{ end }}
+          {{- if $spamBert }}{{ if or .Values.rspamdVirtualKeySecret $embedding.existingSecret }},{{ end }}
           { "id": "mail-spam-eval-per-minute", "request_max_limit": 120, "request_reset_duration": "1m" }
           {{- end }}
         ],
         "virtual_keys": [
-          {{- if .Values.rspamdVirtualKeySecret }}
+          {{- if $embedding.existingSecret }}
+          {
+            "id": "mailu-spam-embedding",
+            "name": "mailu-spam-embedding",
+            "value": "env.SPAM_EMBEDDING_KEY",
+            "is_active": true,
+            "allow_all_providers": false,
+            "disable_content_logging": true,
+            "rate_limit_id": "mailu-spam-embedding-per-minute",
+            "provider_configs": [
+              { "provider": {{ $embedding.provider | toJson }}, "allowed_models": [{{ $embedding.model | toJson }}], "key_ids": ["*"] }
+            ]
+          }
+          {{- end }}
+          {{- if .Values.rspamdVirtualKeySecret }}{{ if $embedding.existingSecret }},{{ end }}
           {
             "id": "mailu-rspamd",
             "name": "mailu-rspamd",
@@ -60,7 +95,7 @@ data:
             ]
           }
           {{- end }}
-          {{- if $spamBert }}{{ if .Values.rspamdVirtualKeySecret }},{{ end }}
+          {{- if $spamBert }}{{ if or .Values.rspamdVirtualKeySecret $embedding.existingSecret }},{{ end }}
           {
             "id": "mail-spam-eval",
             "name": "mail-spam-eval",
@@ -78,8 +113,22 @@ data:
           }
           {{- end }}
         ]
-        {{- if .Values.rspamdVirtualKeySecret }},
+        {{- if or .Values.rspamdVirtualKeySecret $embedding.existingSecret }},
         "routing_rules": [
+          {{- if $embedding.existingSecret }}
+          {
+            "id": "mailu-rspamd-spam-embedding",
+            "name": "Mailu semantic feedback embeddings",
+            "scope": "virtual_key",
+            "scope_id": "mailu-spam-embedding",
+            "enabled": true,
+            "cel_expression": "model == 'spam-mail-embedding' && request_type == 'embedding'",
+            "targets": [
+              { "provider": {{ required "mailFeedbackEmbedding.provider is required" $embedding.provider | toJson }}, "model": {{ required "mailFeedbackEmbedding.model is required" $embedding.model | toJson }}, "weight": 1.0 }
+            ]
+          }
+          {{- end }}
+          {{- if .Values.rspamdVirtualKeySecret }}{{ if $embedding.existingSecret }},{{ end }}
           {
             "id": "mailu-rspamd-spam-detection",
             "name": "Mailu spam detection",
@@ -91,6 +140,7 @@ data:
               { "provider": {{ required "rspamdSpamTarget.provider is required" $spamTarget.provider | toJson }}, "model": {{ required "rspamdSpamTarget.model is required" $spamTarget.model | toJson }}, "weight": 1.0 }
             ]
           }
+          {{- end }}
         ]
         {{- end }}
       }
