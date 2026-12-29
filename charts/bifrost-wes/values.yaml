@@ -19,6 +19,10 @@ existingSecret: ""
 
 # Optional existing Secret with a virtual-key entry for Mailu Rspamd.
 rspamdVirtualKeySecret: ""
+# Upstream target for the spam-mail-detection alias and its virtual-key allowlist.
+rspamdSpamTarget:
+  provider: qwen3-5-9b
+  model: qwen3.5-9b-fast
 
 spamBert:
   # Set to an existing Secret with virtual-key and upstream-key entries to

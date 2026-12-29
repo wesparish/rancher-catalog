@@ -1,5 +1,6 @@
 {{- $spamBert := .Values.spamBert.existingSecret }}
 {{- $predictRoute := "76855591-61c9-4ee8-813c-b4c20d80db29" }}
+{{- $spamTarget := .Values.rspamdSpamTarget }}
 {{- if or .Values.cache.enabled .Values.rspamdVirtualKeySecret $spamBert }}
 # Default split mode seeds only the resources below, preserving DB-managed
 # providers, virtual keys, governance, and client settings.
@@ -55,7 +56,7 @@ data:
             "disable_content_logging": true,
             "rate_limit_id": "mailu-rspamd-per-minute",
             "provider_configs": [
-              { "provider": "qwen3-5-9b", "allowed_models": ["qwen3.5-9b-fast"], "key_ids": ["*"] }
+              { "provider": {{ $spamTarget.provider | toJson }}, "allowed_models": [{{ $spamTarget.model | toJson }}], "key_ids": ["*"] }
             ]
           }
           {{- end }}
@@ -77,6 +78,21 @@ data:
           }
           {{- end }}
         ]
+        {{- if .Values.rspamdVirtualKeySecret }},
+        "routing_rules": [
+          {
+            "id": "mailu-rspamd-spam-detection",
+            "name": "Mailu spam detection",
+            "scope": "virtual_key",
+            "scope_id": "mailu-rspamd",
+            "enabled": true,
+            "cel_expression": "model == 'spam-mail-detection'",
+            "targets": [
+              { "provider": {{ required "rspamdSpamTarget.provider is required" $spamTarget.provider | toJson }}, "model": {{ required "rspamdSpamTarget.model is required" $spamTarget.model | toJson }}, "weight": 1.0 }
+            ]
+          }
+        ]
+        {{- end }}
       }
       {{- end }}
       {{- if .Values.cache.enabled }},

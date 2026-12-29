@@ -80,7 +80,7 @@ local function classify(task)
   local subject, subject_marks = normalize(task:get_subject() or '', 240)
   local text = normalize(selected:get_content(), 1600)
   local body = ucl.to_format({
-    model = 'qwen3-5-9b/qwen3.5-9b-fast',
+    model = 'spam-mail-detection',
     temperature = 0,
     max_tokens = 12,
     messages = {
