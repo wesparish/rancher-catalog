@@ -77,7 +77,7 @@ mailu:
   # The model check is inactive until this namespace has its dedicated Secret.
   rspamd:
     podAnnotations:
-      mailu.elastiscale.net/bifrost-spam-policy: "3"
+      mailu.elastiscale.net/bifrost-spam-policy: "4"
     extraVolumes:
       - name: bifrost-rule
         configMap:
@@ -89,13 +89,63 @@ mailu:
           items:
             - key: virtual-key
               path: virtual-key
+      - name: spam-feedback-key
+        secret:
+          secretName: mailu-spam-feedback
+          optional: true
     extraVolumeMounts:
       - name: bifrost-rule
         mountPath: /etc/rspamd/rspamd.local.lua
         subPath: rspamd.local.lua
         readOnly: true
+      - name: bifrost-rule
+        mountPath: /etc/rspamd/spam-feedback.lua
+        subPath: spam-feedback.lua
+        readOnly: true
+      - name: bifrost-rule
+        mountPath: /etc/rspamd/controller.lua
+        subPath: controller.lua
+        readOnly: true
       - name: bifrost-key
         mountPath: /run/secrets/mailu-rspamd-bifrost
+        readOnly: true
+      - name: spam-feedback-key
+        mountPath: /run/secrets/mailu-feedback
+        readOnly: true
+
+  webmail:
+    podAnnotations:
+      # Bump when changing the feedback ConfigMap files mounted using subPath.
+      mailu.elastiscale.net/roundcube-feedback: "1"
+    extraVolumes:
+      - name: roundcube-feedback
+        configMap:
+          name: '{{ .Release.Name }}-roundcube-feedback'
+          items:
+            - key: roundcube-feedback.inc.php
+              path: roundcube-feedback.inc.php
+              mode: 0444
+            - key: roundcube-feedback.sh
+              path: roundcube-feedback.sh
+              mode: 0555
+      - name: mailu-feedback-token
+        secret:
+          secretName: mailu-spam-feedback
+          optional: true
+          items:
+            - key: label-token
+              path: label-token
+    extraVolumeMounts:
+      - name: roundcube-feedback
+        mountPath: /overrides/roundcube-feedback.inc.php
+        subPath: roundcube-feedback.inc.php
+        readOnly: true
+      - name: roundcube-feedback
+        mountPath: /usr/local/bin/mailu-roundcube-feedback
+        subPath: roundcube-feedback.sh
+        readOnly: true
+      - name: mailu-feedback-token
+        mountPath: /run/secrets/mailu-feedback
         readOnly: true
 
   clamav:

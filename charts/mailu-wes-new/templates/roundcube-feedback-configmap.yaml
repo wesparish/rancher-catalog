@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-roundcube-feedback
+data:
+  roundcube-feedback.inc.php: |
+    {{- .Files.Get "files/roundcube-feedback.inc.php" | nindent 4 }}
+  roundcube-feedback.sh: |
+    {{- .Files.Get "files/roundcube-feedback.sh" | nindent 4 }}

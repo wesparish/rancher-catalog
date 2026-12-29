@@ -5,3 +5,7 @@ metadata:
 data:
   rspamd.local.lua: |
     {{- .Files.Get "files/bifrost-spam.lua" | nindent 4 }}
+  spam-feedback.lua: |
+    {{- .Files.Get "files/spam-feedback.lua" | nindent 4 }}
+  controller.lua: |
+    {{- .Files.Get "files/spam-feedback-controller.lua" | nindent 4 }}

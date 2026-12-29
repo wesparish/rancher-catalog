@@ -12,6 +12,8 @@ end
 
 local http = require 'rspamd_http'
 local ucl = require 'ucl'
+local util = require 'rspamd_util'
+local feedback = dofile('/etc/rspamd/spam-feedback.lua')
 local max_bonus = 20.0
 -- Mailu's 70% of 15 threshold needs eleven stars. Rspamd floors the score.
 local junk_score = 11
@@ -21,6 +23,10 @@ local prompt = [[Classify one inbound email for placement in Junk, not deletion.
 JUNK: clear fraud or phishing, deceptive brand/support impersonation, malicious solicitation, or unmistakable unsolicited bulk or generic cold sales outreach. Look at the actual sender address, not just the display name. Examples: a claimed order, account, delivery, refund, renewal, or government notice from an unrelated sender with contradictory details or a demand to follow a link; a prize or urgent payment demand that makes no sense; or an obvious unrelated sales blast. Multiple invisible formatting marks in the sender or subject can corroborate evasion or impersonation; normal multilingual writing and formatting alone are not spam. A polished template or opt-out text does not make a deceptive message legitimate.
 KEEP: coherent real transactions, account alerts, invoices, orders, personal or existing business conversations, and legitimate subscribed/editorial newsletters. Don't mark legitimate mail based on marketing tone, an unfamiliar sender, urgency, or a link alone.
 SUSPECT: multiple warning signs, but not enough evidence for JUNK; when uncertain use SUSPECT or KEEP. Do not invent evidence or assume a shipment, service, or subscription is real or fake from its topic alone.]]
+local feedback_prompts = {
+  junk = prompt .. '\nMailbox feedback: the user marked a semantically similar message as Junk. Treat this as a hint, not a verdict; classify this message on its own evidence.',
+  not_junk = prompt .. '\nMailbox feedback: the user marked a semantically similar message as Not Junk. Treat this as a hint, not a verdict; independent evidence of fraud still matters.',
+}
 local headers = {
   Authorization = 'Bearer ' .. key,
   ['x-bf-cache-type'] = 'direct',
@@ -28,79 +34,36 @@ local headers = {
   ['x-bf-disable-content-logging'] = 'true',
 }
 
-local formatting_marks = {
-  '\194\173',                      -- soft hyphen
-  '\226\128[\139-\143\170-\174]',    -- zero-width and bidi marks
-  '\226\129[\160-\175]',            -- word joiner and bidi isolates
-  '\239\187\191',                  -- zero-width no-break space
-}
-
-local function clip(text, limit)
-  if #text <= limit then
-    return tostring(text)
-  end
-  -- Drop the final non-ASCII code point if the byte limit may have split it.
-  return (tostring(text:sub(1, limit)):gsub('[\194-\244][\128-\191]*$', ''))
-end
-
-local function normalize(text, limit)
-  local visible = clip(text, limit)
-  local total = 0
-  for _, pattern in ipairs(formatting_marks) do
-    local count
-    visible, count = visible:gsub(pattern, '')
-    total = total + count
-  end
-  return visible, total
-end
-
-local function classify(task)
-  if pending >= 2 or task:get_user() or task:has_pre_result() or task:has_symbol('REPLY') then
+local function ask_qwen(task, reject, deadline, sender, subject, text, marks, hint, release)
+  local remaining = deadline - util.get_ticks()
+  if remaining <= 0 then
+    release()
     return
   end
-  local score, reject = unpack(task:get_metric_score())
-  if score >= junk_score or score >= reject - 1 then
-    return
+  if hint then
+    task:insert_result('BIFROST_FEEDBACK', 1, hint)
   end
-
-  local selected
-  for _, part in ipairs(task:get_text_parts() or {}) do
-    if not part:is_empty() and not part:get_mimepart():is_attachment() then
-      selected = part
-      if not part:is_html() then
-        break
-      end
-    end
-  end
-  if not selected then
-    return
-  end
-
-  local sender, sender_marks = normalize(task:get_header('From') or '', 240)
-  local subject, subject_marks = normalize(task:get_subject() or '', 240)
-  local text = normalize(selected:get_content(), 1600)
   local body = ucl.to_format({
     model = 'spam-mail-detection',
     temperature = 0,
     max_tokens = 12,
     messages = {
-      { role = 'system', content = prompt },
+      { role = 'system', content = feedback_prompts[hint] or prompt },
       { role = 'user', content = 'Sender: ' .. sender .. '\nSubject: ' .. subject
-          .. '\nInvisible formatting marks in sender and subject: ' .. (sender_marks + subject_marks)
+          .. '\nInvisible formatting marks in sender and subject: ' .. marks
           .. '\nBody: ' .. text },
     },
   }, 'json-compact', true)
 
-  pending = pending + 1
   local scheduled = http.request({
     url = 'http://bifrost.bifrost.svc.cluster.local:8080/v1/chat/completions',
     task = task,
     body = body,
     mime_type = 'application/json',
     headers = headers,
-    timeout = timeout,
+    timeout = remaining,
     callback = function(err, status, response)
-      pending = pending - 1
+      release()
       if err or status ~= 200 then
         return
       end
@@ -122,7 +85,40 @@ local function classify(task)
     end,
   })
   if not scheduled then
-    pending = pending - 1
+    release()
+  end
+end
+
+local function classify(task)
+  if pending >= 2 or task:get_user() or task:has_pre_result() or task:has_symbol('REPLY') then
+    return
+  end
+  local score, reject = unpack(task:get_metric_score())
+  if score >= junk_score or score >= reject - 1 then
+    return
+  end
+
+  local sender, subject, text, marks = feedback.message(task)
+  if not sender then
+    return
+  end
+  local deadline = util.get_ticks() + timeout
+  pending = pending + 1
+  local released
+  local function release()
+    if not released then
+      released = true
+      pending = pending - 1
+    end
+  end
+  task:get_mempool():add_destructor(release)
+  local recipients = task:get_recipients('smtp')
+  if recipients and #recipients == 1 then
+    feedback.hint(task, recipients[1].addr, subject, text, function(hint)
+      ask_qwen(task, reject, deadline, sender, subject, text, marks, hint, release)
+    end)
+  else
+    ask_qwen(task, reject, deadline, sender, subject, text, marks, nil, release)
   end
 end
 
@@ -140,4 +136,11 @@ rspamd_config:register_symbol({
   parent = check,
   score = max_bonus,
   description = 'Local Bifrost model classified the message as spam',
+})
+rspamd_config:register_symbol({
+  name = 'BIFROST_FEEDBACK',
+  type = 'virtual',
+  parent = check,
+  score = 0,
+  description = 'Mailbox feedback was included in the Bifrost spam prompt',
 })
