@@ -76,6 +76,8 @@ mailu:
 
   # The model check is inactive until this namespace has its dedicated Secret.
   rspamd:
+    podAnnotations:
+      mailu.elastiscale.net/bifrost-spam-policy: "2"
     extraVolumes:
       - name: bifrost-rule
         configMap:
