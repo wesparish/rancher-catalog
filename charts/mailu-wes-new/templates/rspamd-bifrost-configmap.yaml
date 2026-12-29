@@ -1,11 +1,19 @@
+{{- $classifier := .Files.Get "files/bifrost-spam.lua" -}}
+{{- $feedback := .Files.Get "files/spam-feedback.lua" -}}
+{{- $controller := .Files.Get "files/spam-feedback-controller.lua" -}}
+{{- $checksum := list $classifier $feedback $controller | join "\x00" | sha256sum -}}
+{{- $annotation := "mailu.elastiscale.net/bifrost-spam-policy" -}}
+{{- if ne (get .Values.mailu.rspamd.podAnnotations $annotation | toString) $checksum -}}
+{{- fail (printf "set mailu.rspamd.podAnnotations[%q] to %q so Rspamd reloads its subPath-mounted Lua files" $annotation $checksum) -}}
+{{- end -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-rspamd-bifrost
 data:
   rspamd.local.lua: |
-    {{- .Files.Get "files/bifrost-spam.lua" | nindent 4 }}
+    {{- $classifier | nindent 4 }}
   spam-feedback.lua: |
-    {{- .Files.Get "files/spam-feedback.lua" | nindent 4 }}
+    {{- $feedback | nindent 4 }}
   controller.lua: |
-    {{- .Files.Get "files/spam-feedback-controller.lua" | nindent 4 }}
+    {{- $controller | nindent 4 }}

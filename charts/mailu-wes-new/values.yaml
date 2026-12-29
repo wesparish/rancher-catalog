@@ -77,7 +77,8 @@ mailu:
   # The model check is inactive until this namespace has its dedicated Secret.
   rspamd:
     podAnnotations:
-      mailu.elastiscale.net/bifrost-spam-policy: "4"
+      # The chart checks this checksum so Lua changes always replace the pod.
+      mailu.elastiscale.net/bifrost-spam-policy: "00e63a12e47083c2ce5019853e57f358d37706ef1852567cc005feb05ba008f7"
     extraVolumes:
       - name: bifrost-rule
         configMap:
