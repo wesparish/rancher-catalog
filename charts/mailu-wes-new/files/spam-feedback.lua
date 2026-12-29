@@ -11,7 +11,7 @@ local host, port = 'bifrost.bifrost.svc.cluster.local', 8080
 local endpoint = 'http://' .. host .. ':' .. port .. '/v1/embeddings'
 local model_alias = 'spam-mail-embedding'
 local dimensions = 256
-local max_records, ttl = 32, 60 * 24 * 60 * 60
+local max_records, ttl = 100, 180 * 24 * 60 * 60
 local threshold, ambiguity = 0.89, 0.04
 local key_prefix = 'mailu:feedback:v1:'
 local label_byte = { junk = 'J', not_junk = 'N' }
