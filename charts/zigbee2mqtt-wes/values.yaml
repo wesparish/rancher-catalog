@@ -69,6 +69,8 @@ image:
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   tag: "2.12.1"
+  # When set, use the digest instead of the tag.
+  digest: ""
 
 imagePullSecrets: []
 nameOverride: ""
