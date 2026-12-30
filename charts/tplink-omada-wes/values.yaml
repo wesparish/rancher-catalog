@@ -21,6 +21,9 @@ mongodb:
 
 replicaCount: 1
 
+# Leave empty for Kubernetes' default grace period.
+terminationGracePeriodSeconds: null
+
 image:
   repository: mbentley/omada-controller
   pullPolicy: IfNotPresent
@@ -63,6 +66,8 @@ service:
   type: LoadBalancer
   # Used by ingress  only to target backend service port
   port: 8043
+  # Firmware downloads: ES devices on 6.3, all devices on 6.4 and later.
+  exposeFirmwareUpgrade: false
 
 ingress:
   enabled: true

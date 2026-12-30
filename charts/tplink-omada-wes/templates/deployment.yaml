@@ -33,6 +33,9 @@ spec:
       # Not needed if EAPs are configured to point directly to controller's IP
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+      {{- with .Values.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
 
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

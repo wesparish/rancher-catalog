@@ -27,6 +27,12 @@ spec:
     targetPort: manage-https
     port: 8043
     protocol: TCP
+  {{- if .Values.service.exposeFirmwareUpgrade }}
+  - name: firmware-upgrade
+    targetPort: 8044
+    port: 8044
+    protocol: TCP
+  {{- end }}
 
   #- name: portal-https
   #  targetPort: portal-https
