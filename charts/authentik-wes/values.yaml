@@ -52,16 +52,6 @@ authentik:
     #       existingClaim: authentik-data
     #     subPath: postgres-backup
 
-  redis:
-    enabled: true
-    architecture: standalone
-    auth:
-      enabled: false
-    master:
-      persistence:
-        existingClaim: authentik-data
-        subPath: redis-data
-
 postgresql:
   # Run our own postgres, Authentik upgrades major versions on a whim and
   # breaks stuff

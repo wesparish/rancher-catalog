@@ -1,9 +1,9 @@
 dependencies:
 - name: authentik
   repository: https://charts.goauthentik.io/
-  version: 2025.6.4
+  version: 2025.10.3
 - name: postgresql
   repository: https://charts.bitnami.com/bitnami
   version: 16.7.21
-digest: sha256:7970a37f8f628c41b59ad936364a12124e77b239fc3fd69f051a2dee55a7a85d
-generated: "2025-07-30T07:07:49.356016248-05:00"
+digest: sha256:5b8403a30400d7feee0604ec6c9160f808e65fc454fb37f4272d2c1d0138dc4c
+generated: '2026-12-30T00:00:00Z'
