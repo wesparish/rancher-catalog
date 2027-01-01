@@ -184,6 +184,7 @@ qbittorrentExporter:
 jellyfin:
   # Keep the original config available while an upgrade uses a separate copy.
   configSubPath: jellyfin-config
+  # Set nodeSelector here to override placement for Jellyfin alone.
   ingress:
     enabled: true
     annotations:

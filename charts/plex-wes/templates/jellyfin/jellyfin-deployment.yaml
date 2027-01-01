@@ -82,7 +82,7 @@ spec:
             failureThreshold: 30
           resources:
             {{- toYaml .Values.jellyfin.resources | nindent 12 }}
-      {{- with (dig "nodeSelector" .Values.nodeSelector .Values.companions) }}
+      {{- with (dig "nodeSelector" (dig "nodeSelector" .Values.nodeSelector .Values.companions) .Values.jellyfin) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
