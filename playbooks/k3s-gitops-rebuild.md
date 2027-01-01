@@ -59,6 +59,12 @@ The private profile also identifies separately bootstrapped Applications, includ
 - **Network controllers:** Restore the controller data and database from the same checkpoint so device adoption and TLS identity agree. Check the management UI, device reconnection, and firmware transfer separately. A successful check from the controller's LAN does not prove that a remote device can reach the firmware endpoint; record any untested paths and do not open a WAN forward to pass the check.
 - **Cutover:** Reconfirm writer fencing and unique VIP ownership. Reopen traffic in batches, then re-enable approved schedules and integrations. If verification fails, keep the affected service fenced. Do not start a former writer against a database the new version has changed; restore the matching backup to an isolated path if recovery must restart.
 
+### Jellyfin storage and watch history
+
+A native Jellyfin database backup is not a full config backup. For a full restore, recover the matching config tree, database and SQLite sidecars. Keep the recovered state separate from any migrated config. The Plex chart's `jellyfin.configSubPath` lets you switch the Jellyfin image and config mount together without renaming directories on shared storage. Stop and verify the old Jellyfin writer before switching; leave Plex and the other companions untouched.
+
+Before reopening traffic, verify the library and watch-state inventory as well as playback. If a version change displaced an item ID, match a single replacement by exact media path, reject conflicting watch state, and use Jellyfin's supported user-data API with a temporary administrator key kept outside Git. Verify the replay survived restart. Rollback must switch both the image and the config mount back; if clients have written to the new instance, reconcile those writes first.
+
 Record the recovery-point timestamp, measured recovery time, restored versions and backup IDs, client checks actually run, and deferred failures. Keep backups and old data until the operator accepts the rebuild. For the next drill, start with a clean checkout of the pinned revisions and recover from the off-site source—not from files left by this incident.
 
 ## 6. Hand back a reproducible GitOps baseline
