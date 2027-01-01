@@ -80,8 +80,20 @@ spec:
               path: /
               port: jellyfin-web
             failureThreshold: 30
+          {{- $resources := .Values.jellyfin.resources }}
+          {{- if not .Values.jellyfin.gpuEnabled }}
+            {{- $resources = deepCopy $resources }}
+            {{- range $kind := list "limits" "requests" }}
+              {{- with get $resources $kind }}
+                {{- $_ := unset . "nvidia.com/gpu" }}
+                {{- if not . }}
+                  {{- $_ := unset $resources $kind }}
+                {{- end }}
+              {{- end }}
+            {{- end }}
+          {{- end }}
           resources:
-            {{- toYaml .Values.jellyfin.resources | nindent 12 }}
+            {{- toYaml $resources | nindent 12 }}
       {{- with (dig "nodeSelector" (dig "nodeSelector" .Values.nodeSelector .Values.companions) .Values.jellyfin) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
