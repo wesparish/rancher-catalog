@@ -62,7 +62,7 @@ spec:
             mountPath: /plex-data
             readOnly: true
           - name: servarr-data
-            subPath: jellyfin-config
+            subPath: {{ required "jellyfin.configSubPath is required" .Values.jellyfin.configSubPath | quote }}
             mountPath: /config
           startupProbe:
             httpGet:
